@@ -7,12 +7,19 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
 from django.utils import timezone
 
 FOLDERS = {"media": "MEDIA_ROOT", "private-media": "PRIVATE_MEDIA_ROOT"}
 
 
+def require_sqlite():
+    if connection.vendor != "sqlite":
+        raise CommandError("This command is for the local SQLite database. Back up PostgreSQL with pg_dump or from the hosting dashboard. See DEPLOY-RENDER.md.")
+
+
 def make_backup(target=None):
+    require_sqlite()
     folder = settings.DATA_DIR / "backups"
     folder.mkdir(parents=True, exist_ok=True)
     target = Path(target) if target else folder / f"school-{timezone.localtime():%Y%m%d-%H%M%S}.zip"

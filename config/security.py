@@ -1,3 +1,4 @@
+import ipaddress
 import time
 from functools import wraps
 
@@ -7,8 +8,32 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 
+# Render's public traffic arrives through Cloudflare. Source: https://www.cloudflare.com/ips/
+CLOUDFLARE = [ipaddress.ip_network(block) for block in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+    "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+    "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22", "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32",
+    "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32")]
+
+
+def behind_cloudflare(request):
+    """Walk back from our own proxy. Each proxy appends its peer, so a forged entry is always further left."""
+    last = request.META.get("REMOTE_ADDR", "")
+    for entry in reversed(request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")):
+        try:
+            address = ipaddress.ip_address(entry.strip())
+        except ValueError:
+            break
+        last = str(address)
+        if not (address.is_private or any(address in block for block in CLOUDFLARE)):
+            break
+    return last
+
+
 def client_ip(request):
     """The proxy appends the real peer last, so earlier (spoofable) entries are ignored."""
+    if settings.ON_RENDER:
+        return behind_cloudflare(request)
     if settings.BEHIND_PROXY:
         forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[-1].strip()
         if forwarded:

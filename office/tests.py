@@ -4,12 +4,14 @@ import tempfile
 import zipfile
 from datetime import timedelta
 from pathlib import Path
+from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -270,6 +272,7 @@ class CommandTests(TransactionTestCase):
         with override_settings(DEBUG=False), self.assertRaises(CommandError):
             call_command("seed_school_demo")
 
+    @skipUnless(connection.vendor == "sqlite", "Archives are for the local SQLite database")
     def test_restore_rejects_unsafe_archives(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "bad.zip"

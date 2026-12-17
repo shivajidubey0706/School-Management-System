@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 
-from .backup_school import FOLDERS, make_backup
+from .backup_school import FOLDERS, make_backup, require_sqlite
 
 
 class Command(BaseCommand):
@@ -20,6 +20,7 @@ class Command(BaseCommand):
         parser.add_argument("--yes", action="store_true", help="Confirm that current records will be replaced.")
 
     def handle(self, *args, **options):
+        require_sqlite()
         path = Path(options["archive"])
         if not path.exists():
             raise CommandError(f"{path} was not found.")

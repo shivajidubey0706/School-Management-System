@@ -99,8 +99,12 @@ class Command(BaseCommand):
     stages = ["cohort", "roles", "accounts", "website", "people", "academics", "finance", "requests"]
 
     def handle(self, *args, **kwargs):
-        if not settings.DEBUG:
-            raise CommandError("Demo setup is available only in local development.")
+        self.public = not settings.DEBUG
+        if self.public and settings.DEMO_DATA not in ("website", "full"):
+            raise CommandError("Demo setup is available only in local development, or when DEMO_DATA is set to website or full.")
+        if self.public and settings.DEMO_PASSWORD and len(settings.DEMO_PASSWORD) < 12:
+            raise CommandError("DEMO_PASSWORD needs at least 12 characters.")
+        stages = ["roles", "website"] if self.public and settings.DEMO_DATA == "website" else self.stages
         self.access = settings.DATA_DIR / "demo-access.txt"
         self.password = self.find_password()
         self.today = timezone.localdate()
@@ -110,7 +114,7 @@ class Command(BaseCommand):
         added = []
         token = audit_paused.set(True)
         try:
-            for stage in self.stages:
+            for stage in stages:
                 if stage in done:
                     continue
                 with transaction.atomic():
@@ -121,12 +125,16 @@ class Command(BaseCommand):
                 AuditLog.objects.create(action="action", model="Demo data", label=f"DEMO data added: {', '.join(added)}")
         finally:
             audit_paused.reset(token)
-        self.write_access()
         self.stdout.write(f"Demo data added: {', '.join(added)}." if added else "Existing demo retained.")
+        if self.public:
+            return
+        self.write_access()
         self.stdout.write(f"Demo sign-in details are in {self.access}")
 
     # ---- Access file ----
     def find_password(self):
+        if self.public:  # never generated, reset or written to disk on a public server
+            return settings.DEMO_PASSWORD or None
         if self.access.exists():
             match = re.search(r"password: (\S+)", self.access.read_text(encoding="utf-8"))
             if match:
@@ -197,6 +205,8 @@ class Command(BaseCommand):
                 group.permissions.add(*wanted)
 
     def accounts(self):
+        if self.public:  # a shared password must never open real records on a public server
+            return
         if not User.objects.filter(username="sps.demo.admin").exists():
             self.account("sps.demo.admin", "Demo Administrator", is_staff=True, is_superuser=True)
         if not User.objects.filter(username="sps.demo.office").exists():

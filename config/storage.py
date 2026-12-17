@@ -3,10 +3,14 @@ import io
 import zipfile
 from pathlib import Path
 
+from urllib.parse import quote
+
+from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.core.files.storage import FileSystemStorage
+from django.core.files.storage import FileSystemStorage, Storage, storages
+from django.utils.deconstruct import deconstructible
 from django.http import FileResponse, Http404
 from PIL import Image, ImageOps
 
@@ -17,7 +21,55 @@ CONTENT_TYPES = {
 
 
 def private_storage():
-    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
+    return storages["private"]
+
+
+class PrivateDiskStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
+
+    def url(self, name):
+        raise ValueError("Private files have no public address.")
+
+
+@deconstructible
+class DatabaseStorage(Storage):
+    """Keep uploads in the database, for servers whose disk is wiped at every restart."""
+    def __init__(self, area="private"):
+        self.area = area
+
+    @property
+    def rows(self):
+        return apps.get_model("office", "StoredFile").objects.filter(area=self.area)
+
+    def _open(self, name, mode="rb"):
+        content = self.rows.filter(name=name).values_list("content", flat=True).first()
+        if content is None:
+            raise FileNotFoundError(name)
+        return ContentFile(bytes(content), name=name)
+
+    def _save(self, name, content):
+        content.seek(0)
+        data = content.read()
+        apps.get_model("office", "StoredFile").objects.create(area=self.area, name=name, content=data, size=len(data))
+        return name
+
+    def delete(self, name):
+        self.rows.filter(name=name).delete()
+
+    def exists(self, name):
+        return self.rows.filter(name=name).exists()
+
+    def size(self, name):
+        size = self.rows.filter(name=name).values_list("size", flat=True).first()
+        if size is None:
+            raise FileNotFoundError(name)
+        return size
+
+    def url(self, name):
+        if self.area != "public":
+            raise ValueError("Private files have no public address.")
+        return settings.MEDIA_URL + quote(name)
 
 
 def send_private(field, name):

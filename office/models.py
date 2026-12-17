@@ -86,3 +86,18 @@ class SeedMarker(models.Model):
     """Remembers finished demo stages, so deleted demo rows are not recreated."""
     name = models.CharField(max_length=60, unique=True)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class StoredFile(models.Model):
+    """One uploaded file, used only when uploads are kept in the database."""
+    area = models.CharField(max_length=10)
+    name = models.CharField(max_length=255)
+    content = models.BinaryField(editable=False)
+    size = models.PositiveIntegerField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["area", "name"], name="unique_stored_file")]
+
+    def __str__(self):
+        return self.name

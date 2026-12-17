@@ -64,13 +64,15 @@ Copy `.env.email.example` to `.env` next to `manage.py`, fill in what you use an
 .\.venv\Scripts\python manage.py restore_school data\backups\school-DATE.zip --yes
 ```
 
-Backup is safe while the site runs. Stop the site before restoring. Restore saves the current data first. Backups contain private records, so store copies somewhere safe away from this PC.
+These commands are for the local SQLite database. Backup is safe while the site runs. Stop the site before restoring. Restore saves the current data first. Backups contain private records, so store copies somewhere safe away from this PC.
 
 `manage.py prune_history` deletes visitor and sign-in history older than 400 days and chats older than 180 days. Run it monthly.
 
 ## Put it online
 
-`compose.yaml` runs the site behind Caddy, which obtains HTTPS certificates. You need a Linux server with Docker and a domain pointing to it.
+**Render:** follow `DEPLOY-RENDER.md`. It uses PostgreSQL and keeps uploads safe across restarts.
+
+**Your own server:** `compose.yaml` runs the site behind Caddy, which obtains HTTPS certificates. You need a Linux server with Docker and a domain pointing to it.
 
 ```sh
 cp .env.example .env      # fill in SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, SCHOOL_HOST
@@ -80,7 +82,7 @@ docker compose exec web python manage.py check --deploy
 docker compose exec web python manage.py backup_school
 ```
 
-The demo command refuses to run in production. Do not copy a database that contains demo accounts to a public server. SQLite suits one server; use a database server if you ever need several.
+The demo command refuses to run in production unless `DEMO_DATA` is set. Do not copy a database that contains demo accounts to a public server. SQLite suits one server; use a database server if you ever need several.
 
 ## Develop
 
