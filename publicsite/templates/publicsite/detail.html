@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block crumb %} / <a href="/{{ article.page }}/">{{ article.get_page_display }}</a>{% endblock %}
+{% block content %}<article class="prose">{% if article.category or article.date %}<p class="meta">{{ article.category }}{% if article.category and article.date %}, {% endif %}{{ article.date|date:"j F Y" }}</p>{% endif %}
+{% if article.image %}<a href="{{ article.image.url }}" data-lightbox data-caption="{{ article.title }}"><div class="media"><img src="{{ article.image.url }}" alt="{{ article.image_description }}"></div></a>{% endif %}{{ article.text|linebreaks }}
+<div class="actions">{% if article.document %}<a class="btn" href="{{ article.document.url }}">Download PDF</a>{% endif %}{% if article.video_url %}<a class="btn line" href="{{ article.video_url }}" rel="noopener">Watch video</a>{% endif %}{% if article.page != "home" %}<a class="btn line" href="/{{ article.page }}/">Back to {{ article.get_page_display }}</a>{% endif %}</div></article>{% endblock %}

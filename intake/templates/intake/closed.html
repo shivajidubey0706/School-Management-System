@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block content %}<div class="formshell"><p class="lead">{{ school.admissions_notice }}</p><div class="actions"><a class="btn" href="{% url 'intake:admission_enquiry' %}">Ask admissions</a><a class="btn line" href="{% url 'intake:track' %}">Track an application</a></div></div>{% endblock %}

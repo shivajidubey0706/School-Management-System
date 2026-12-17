@@ -1,0 +1,30 @@
+# Feature checklist
+
+Done means built, connected to the database and tested locally. See `TESTING.md` for limits.
+
+- [x] Audit of the existing project, existing records preserved
+- [x] Public website: all requested pages, slider, counters, events, gallery, testimonials, FAQs
+- [x] Responsive design with keyboard support and reduced-motion support
+- [x] Office dashboard with database totals and charts
+- [x] Management modules with search, filters, sorting, pages, CSV and PDF export
+- [x] Roles and permissions, audit log, notifications
+- [x] Student, parent and teacher portals
+- [x] Teaching applications with resume, tracking and office workflow
+- [x] Admissions with documents, tracking, corrections and conversion to student
+- [x] Fees, payment history, receipts, demo payments
+- [x] Visitor and login analytics
+- [x] Demo data command and removal command
+- [x] Backup, restore and history pruning
+- [x] Automated tests and documentation
+
+Built, waiting for the school's own accounts:
+
+- [ ] Email delivery: SMTP settings
+- [ ] AI answers: `ANTHROPIC_API_KEY` (saved FAQs answer until then)
+- [ ] Online payments: Razorpay keys
+- [ ] Public hosting: server and domain
+
+Waiting for the school's approval or content:
+
+- [ ] Real address, phone, vision, principal's message, fees, dates and photographs
+- [ ] Privacy and terms wording

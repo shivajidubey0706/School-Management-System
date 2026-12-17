@@ -1,0 +1,4 @@
+<article class="card reveal" id="article-{{ article.pk }}">{% if article.image %}<a class="media wide" href="{{ article.image.url }}" data-lightbox data-caption="{{ article.title }}"><img src="{{ article.image.url }}" alt="{{ article.image_description }}" loading="lazy"></a>{% endif %}
+<div class="body">{% if article.category or article.date %}<p class="meta">{{ article.category }}{% if article.category and article.date %}, {% endif %}{{ article.date|date:"j M Y" }}</p>{% endif %}
+<h3><a href="{% url 'publicsite:detail' article.pk %}">{{ article.title }}</a></h3>{% if article.text %}<p>{{ article.text|truncatewords:28 }}</p>{% endif %}
+<a class="more" href="{% url 'publicsite:detail' article.pk %}">Read more<span class="sr"> about {{ article.title }}</span></a></div></article>

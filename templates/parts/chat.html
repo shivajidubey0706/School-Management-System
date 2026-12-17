@@ -1,0 +1,7 @@
+{% load static %}<button type="button" class="chat-open" id="chat-open" aria-expanded="false" aria-controls="chat" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Ask a question</span></button>
+<section class="chat" id="chat" aria-label="School assistant" data-ask="{% url 'assistant:ask' %}" data-history="{% url 'assistant:history' %}" data-clear="{% url 'assistant:clear' %}" hidden>
+<header><h2>School assistant</h2><button type="button" data-clear>Start again</button><button type="button" data-close>Close</button></header>
+<div class="chat-log" id="chat-log" role="log" aria-live="polite"></div>
+<form>{% csrf_token %}<label class="sr" for="chat-question">Your question</label><input type="text" id="chat-question" maxlength="500" autocomplete="off" placeholder="Type your question"><button class="btn">Send</button></form>
+<small>Automated answers can be wrong, so confirm important details with the office. Chats are saved to improve answers. Please do not share personal information.</small></section>
+<script src="{% static 'chat.js' %}" type="module"></script>

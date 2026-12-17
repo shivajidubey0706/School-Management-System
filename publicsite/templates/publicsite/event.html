@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block crumb %} / <a href="/events/">Events &amp; activities</a>{% endblock %}
+{% block content %}<article class="prose"><p class="meta">{{ event.starts_on|date:"l, j F Y" }}{% if event.ends_on %} to {{ event.ends_on|date:"j F Y" }}{% endif %}{% if event.time %}, {{ event.time|time:"g:i A" }}{% endif %}{% if event.venue %}, {{ event.venue }}{% endif %}</p>{% if event.is_past %}<p class="notice">This event has finished.</p>{% endif %}
+{% if event.image %}<div class="media"><img src="{{ event.image.url }}" alt="{{ event.image_description }}"></div>{% endif %}{{ event.description|linebreaks }}<div class="actions"><a class="btn line" href="/events/">All events</a></div></article>{% endblock %}

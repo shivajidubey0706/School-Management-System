@@ -1,0 +1,24 @@
+services:
+  web:
+    build: .
+    env_file: .env
+    volumes:
+      - school_data:/var/lib/school
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      SCHOOL_HOST: ${SCHOOL_HOST:?Set SCHOOL_HOST in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - school_data:/school-data:ro
+      - certificates:/data
+      - caddy_config:/config
+    restart: unless-stopped
+volumes:
+  school_data:
+  certificates:
+  caddy_config:

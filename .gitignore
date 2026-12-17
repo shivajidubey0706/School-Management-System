@@ -1,0 +1,49 @@
+# Secrets. The .example files hold no values and stay in Git.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.pfx
+credentials*.json
+secrets.*
+.local-key
+demo-access.txt
+
+# Local records: database, resumes, documents, uploads, backups, cache
+data/
+media/
+private-media/
+public-media/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.djcache
+/backups/
+school-*.zip
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Generated files and logs
+staticfiles/
+*.log
+
+# Another school's original template, with that school's contact details
+source-reference/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.claude/settings.local.json
+Thumbs.db
+desktop.ini
+.DS_Store

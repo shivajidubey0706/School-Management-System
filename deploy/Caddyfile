@@ -1,0 +1,13 @@
+{$SCHOOL_HOST} {
+    request_body {
+        max_size 32MB
+    }
+    handle_path /media/* {
+        root * /school-data/public-media
+        header X-Content-Type-Options nosniff
+        file_server
+    }
+    handle {
+        reverse_proxy web:8000
+    }
+}

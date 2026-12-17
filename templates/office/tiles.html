@@ -1,0 +1,1 @@
+<div class="tiles">{% for item in tiles %}{% if item.url %}<a class="tile" href="{{ item.url }}">{% else %}<div class="tile">{% endif %}<span>{{ item.label }}</span><b>{{ item.value }}</b>{% if item.note %}<small>{{ item.note }}</small>{% endif %}{% if item.url %}</a>{% else %}</div>{% endif %}{% endfor %}</div>

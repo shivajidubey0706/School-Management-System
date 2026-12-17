@@ -1,0 +1,1 @@
+<ul class="plain">{% for item in items %}<li><strong>{{ item.title }}</strong>{% if item.important %} <span class="state warn">Important</span>{% endif %}<small>{{ item.published|date:"j M Y" }}{% if item.classroom %}, {{ item.classroom }}{% endif %}</small>{{ item.body|linebreaks }}</li>{% empty %}<li>No announcements right now.</li>{% endfor %}</ul>

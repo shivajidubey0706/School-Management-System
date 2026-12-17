@@ -1,0 +1,5 @@
+{% extends "admin/index.html" %}
+{% block content %}
+{% if office_totals %}<section aria-label="Office statistics" style="margin-bottom:1rem"><h2>School office overview</h2><div style="display:flex;flex-wrap:wrap;gap:.65rem">{% for label,count in office_totals %}<div style="padding:.6rem .8rem;border:1px solid var(--hairline-color);border-radius:4px"><strong>{{ count }}</strong> {{ label }}</div>{% endfor %}</div></section>{% endif %}
+{{ block.super }}
+{% endblock %}

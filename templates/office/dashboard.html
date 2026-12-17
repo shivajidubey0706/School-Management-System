@@ -1,0 +1,7 @@
+{% extends "office/base.html" %}{% load static %}{% block extra_head %}<script src="{% static 'charts.js' %}" type="module"></script>{% endblock %}
+{% block content %}<div class="title"><div><h1>School overview</h1><p>{% now "l, j F Y" %}. Every figure is counted from saved records.</p></div></div>
+{% if not email_ready %}<p class="notice warn">Email is not set up, so confirmations and status updates wait in the email queue and are not sent. Add the SMTP settings to the .env file to turn it on.</p>{% endif %}
+{% for name, tiles in groups %}{% if tiles %}<h2 style="margin-bottom:.8rem">{{ name }}</h2>{% include "office/tiles.html" %}{% endif %}{% endfor %}
+{% if usage %}<div class="panelhead"><h2>Usage</h2><a href="{% url 'office:analytics' %}">Full report</a></div>{% include "office/tiles.html" with tiles=usage.logins %}{% include "office/tiles.html" with tiles=usage.visitors %}{% endif %}
+<h2 style="margin-bottom:.8rem">Trends</h2><div class="charts" data-chart-source="charts"></div>{{ charts|json_script:"charts" }}
+{% if recent %}<section class="panel"><div class="panelhead"><h2>Recent activity</h2><a href="{% url 'office:list' 'audit' %}">Full audit log</a></div><ul class="plain">{% for item in recent %}<li><strong>{{ item.get_action_display }}{% if item.action != "action" %} {{ item.model|lower }}{% endif %}:</strong> {{ item.label }}<small>{{ item.actor.username|default:"System or public form" }}, {{ item.created|timesince }} ago</small></li>{% endfor %}</ul></section>{% endif %}{% endblock %}

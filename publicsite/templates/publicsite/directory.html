@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}<form role="search" class="field" style="max-width:560px;margin-bottom:2rem"><label for="q">Search the website</label><div style="display:flex;gap:.6rem"><input id="q" name="q" type="search" value="{{ query }}" maxlength="160"><button class="btn">Search</button></div></form>
+{% if query and not pages and not articles and not events %}<div class="empty"><h2>No results for “{{ query }}”</h2><p>Try a shorter word, or ask the school office.</p></div>{% endif %}
+<div class="grid">{% for slug, name, text in pages %}<a class="card" href="/{{ slug }}/"><div class="body"><h3>{{ name }}</h3><p>{{ text }}</p></div></a>{% endfor %}</div>
+{% if articles %}<section style="margin-top:3rem"><h2>Articles</h2><div class="grid" style="margin-top:1.2rem">{% for article in articles %}{% include "publicsite/card.html" %}{% endfor %}</div></section>{% endif %}
+{% if events %}<section style="margin-top:3rem"><h2 style="margin-bottom:1.2rem">Events</h2><ul class="events">{% for event in events %}{% include "publicsite/event_row.html" %}{% endfor %}</ul></section>{% endif %}{% endblock %}

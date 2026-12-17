@@ -1,0 +1,6 @@
+data
+.env
+staticfiles
+**/__pycache__
+source-reference
+.git

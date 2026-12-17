@@ -1,0 +1,7 @@
+{% load static %}<!doctype html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>{% block title %}{{ title|default:"Portal" }} · Spantanz{% endblock %}</title><link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'school.css' %}"><link rel="stylesheet" href="{% static 'app.css' %}"><script src="{% static 'school.js' %}" type="module"></script>{% block extra_head %}{% endblock %}</head>
+<body class="app"><a class="skip" href="#main">Skip to content</a><div class="layout"><nav class="side" id="side" aria-label="Sections"><a class="brand" href="/">{% include "parts/crest.html" %}<span><b>Spantanz</b><span>{% block area %}Portal{% endblock %}</span></span></a>{% block menu %}{% endblock %}</nav>
+<div><header class="topbar"><button type="button" class="burger" data-toggle="side" aria-expanded="false" aria-controls="side" aria-label="Menu"><i></i></button><span>{{ user.get_full_name|default:user.username }}</span>{% block toplinks %}{% endblock %}<a href="{% url 'records:notifications' %}">Notifications{% if unread_notifications %} <span class="badge">{{ unread_notifications }}</span>{% endif %}</a><form method="post" action="{% url 'records:logout' %}">{% csrf_token %}<button class="linkbtn">Sign out</button></form></header>
+<main id="main" class="work">{% block content %}{% endblock %}</main></div></div>{% include "parts/messages.html" %}</body></html>
