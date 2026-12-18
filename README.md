@@ -17,7 +17,7 @@ School website, admissions, teacher recruitment, office dashboard and student, p
 2. Double-click `Start-School.cmd`. It installs packages if needed, updates the database, adds demo data once and starts the site at http://127.0.0.1:8000/. In the original folder layout, `Start-School-v2.cmd` does the same on port 8001.
 3. Sign in to `/office/` as `sps.demo.admin`. The password is in `data/demo-access.txt`.
 
-To show the system with a full fictional school of 500 students, double-click `Start-Demo.cmd`. See `DEMO.md`.
+To show the system with a full fictional school of 500 students, double-click `Start-Demo.cmd`. See `DEMO.md`, and `DEMO-ONLINE.md` to put it on the internet.
 
 By hand, in this folder:
 

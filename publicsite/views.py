@@ -145,6 +145,8 @@ def sitemap(request):
 
 
 def robots(request):
+    if settings.DEMO_DATA == "school":
+        return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
     lines = ["User-agent: *", "Disallow: /admin/", "Disallow: /office/", "Disallow: /portal/", "Disallow: /services/receipt/",
              "Sitemap: " + request.build_absolute_uri("/sitemap.xml")]
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")

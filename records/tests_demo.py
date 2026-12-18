@@ -70,6 +70,8 @@ class DemoSchoolTests(TestCase):
         payment = Payment.objects.filter(mode="upi").first()
         self.assertTrue(payment.is_demo)
         cache.clear()
+        for path in ("/", "/admissions/", "/services/apply/", "/portal/login/"):
+            self.assertContains(self.client.get(path), "DEMO DATA.")
         self.client.force_login(User.objects.get(username="demo.principal"))
         self.assertContains(self.client.get("/office/"), "DEMO DATA.")
         self.assertIn("DEMO-DATA-", self.client.get("/office/students/export.csv")["Content-Disposition"])
@@ -145,6 +147,25 @@ class DemoSafetyTests(TestCase):
         with tempfile.TemporaryDirectory() as folder, override_settings(DEBUG=True, DATA_DIR=Path(folder)), self.assertRaisesMessage(CommandError, "real records"):
             call_command("seed_demo_school")
         self.assertFalse(Student.objects.exists())
+
+    def test_public_demo_accounts_and_search_engines(self):
+        """The environment sets the passwords, and a later deploy puts them back."""
+        out = io.StringIO()
+        with override_settings(DEMO_DATA="school", DEMO_PASSWORD="family-pass-4471", DEMO_ADMIN_PASSWORD="office-pass-9912"):
+            call_command("seed_demo_school", stdout=out)
+            admin, parent = User.objects.get(username="demo.admin"), User.objects.get(username="demo.parent")
+            self.assertTrue(admin.is_superuser and admin.check_password("office-pass-9912") and parent.check_password("family-pass-4471"))
+            parent.set_password("changed-by-visitor")
+            parent.save()
+            call_command("seed_demo_school", stdout=out)
+            parent.refresh_from_db()
+            self.assertTrue(parent.check_password("family-pass-4471"))
+            self.assertNotIn("-pass-", out.getvalue())
+            self.assertEqual(self.client.get("/robots.txt").content, b"User-agent: *\nDisallow: /\n")
+            self.assertIn("noindex", self.client.get("/")["X-Robots-Tag"])
+        self.assertNotIn("X-Robots-Tag", self.client.get("/"))
+        with override_settings(DEMO_DATA="school", DEMO_PASSWORD="family-pass-4471", DEMO_ADMIN_PASSWORD="family-pass-4471"), self.assertRaises(CommandError):
+            call_command("seed_demo_school", stdout=out)
 
     def test_server_needs_an_explicit_choice(self):
         self.assertFalse(settings.DEBUG)

@@ -34,20 +34,25 @@ class Command(BaseCommand):
         self.public = not settings.DEBUG
         if self.public and (settings.DEMO_DATA != "school" or len(settings.DEMO_PASSWORD) < 12):
             raise CommandError("On a server, set DEMO_DATA=school and a DEMO_PASSWORD of at least 12 characters.")
+        extra = settings.DEMO_ADMIN_PASSWORD
+        if self.public and extra and (len(extra) < 12 or extra == settings.DEMO_PASSWORD):
+            raise CommandError("DEMO_ADMIN_PASSWORD needs at least 12 characters and must differ from DEMO_PASSWORD.")
         self.file = settings.DATA_DIR / "DEMO-LOGINS.txt"
         if SeedMarker.objects.filter(name=MARKER).exists():
             self.stdout.write("The demo school already exists. Nothing was added.")
-            if not self.public and not self.file.exists():
+            if self.public:
+                self.restore_passwords()
+            elif not self.file.exists():
                 self.renew_passwords()
             return
         refuse_real_records()
-        names = [name for name, _ in DemoSchool.LOGINS if not (self.public and name == "demo.admin")]
-        passwords = {name: settings.DEMO_PASSWORD if self.public else secrets.token_urlsafe(9) for name in names}
+        names = [name for name, _ in DemoSchool.LOGINS if not (self.public and name == "demo.admin" and not extra)]
+        passwords = {name: self.server_password(name) if self.public else secrets.token_urlsafe(9) for name in names}
         token = audit_paused.set(True)
         try:
             with transaction.atomic():
                 before = snapshot()
-                DemoSchool(passwords, with_admin=not self.public).build()
+                DemoSchool(passwords, with_admin="demo.admin" in names).build()
                 count = remember(before)
                 SeedMarker.objects.create(name=MARKER)
                 AuditLog.objects.create(action="action", model="Demo data", label=f"Demo school created with {count} main records")
@@ -57,6 +62,18 @@ class Command(BaseCommand):
             self.write_file(passwords)
             self.stdout.write(f"Demo sign-in details are in {self.file}")
         self.stdout.write(f"Demo school created: {Student.objects.filter(is_demo=True).count()} students, {Teacher.objects.filter(is_demo=True).count()} teachers, {Guardian.objects.filter(is_demo=True).count()} parents.")
+
+    def server_password(self, name):
+        return settings.DEMO_ADMIN_PASSWORD if name == "demo.admin" else settings.DEMO_PASSWORD
+
+    def restore_passwords(self):
+        """Each deploy puts back the passwords from the environment, in case a visitor changed one."""
+        for user in User.objects.filter(username__in=[name for name, _ in DemoSchool.LOGINS]):
+            password = self.server_password(user.username)
+            if password and not user.check_password(password):
+                user.set_password(password)
+                user.save(update_fields=["password"])
+                self.stdout.write(f"The password of {user.username} was set again.")
 
     def renew_passwords(self):
         passwords = {}

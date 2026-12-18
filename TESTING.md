@@ -4,7 +4,7 @@ Checked on Windows 11 with Python 3.14, Django 5.2.20 and SQLite.
 
 | Check | Result |
 |---|---|
-| `manage.py test` | 175 tests pass on SQLite. On PostgreSQL 174 pass and one SQLite-only test is skipped |
+| `manage.py test` | 176 tests pass on SQLite. On PostgreSQL 175 pass and one SQLite-only test is skipped |
 | `manage.py makemigrations --check` | No missing migrations |
 | Link crawl as visitor, administrator, office clerk, teacher (two), parent, student | No broken or forbidden links. The administrator crawl stopped at its 2,600-page limit |
 | `/admin/` pages | All open, except five add pages that are disabled on purpose |
@@ -45,6 +45,7 @@ Checked on 18 December for the demo school, accounts and email:
 | Add, edit and delete in every office module | Works as administrator and, within the role's limits, as principal |
 | Link crawl as visitor, teacher, parent and student | No broken links. The principal and administrator crawls stopped at 900 pages each |
 | 31 pages at 1440, 820 and 390 pixels | No sideways scrolling or script errors |
+| `tools/check_demo.py` against the site with Render's settings on this PC | 95 checks pass. Email went to a local mail server, not a real inbox |
 | Demo reset and rebuild | Removes demo records only |
 
 ## What the tests cover

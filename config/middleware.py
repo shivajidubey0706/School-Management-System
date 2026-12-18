@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.db import DatabaseError, connection
 from django.http import HttpResponse
 
@@ -32,5 +33,7 @@ def security_headers(get_response):
         response = get_response(request)
         response.setdefault("Content-Security-Policy", POLICY)
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if settings.DEMO_DATA == "school" or settings.DEMO_SCHOOL:
+            response["X-Robots-Tag"] = "noindex, nofollow"  # a fictional school must not appear in search results
         return response
     return middleware

@@ -220,6 +220,7 @@ SCHOOL_OFFICE_EMAIL = os.getenv("SCHOOL_OFFICE_EMAIL", "")
 # or "school" (500 fictional students, see seed_demo_school).
 DEMO_DATA = os.getenv("DEMO_DATA", "")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "")
+DEMO_ADMIN_PASSWORD = os.getenv("DEMO_ADMIN_PASSWORD", "")  # creates demo.admin online as well
 
 # AI chatbot. Without a key the assistant answers from the saved FAQs only.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "") if not TESTING else ""

@@ -8,7 +8,7 @@
 <link rel="preload" href="{% static 'fonts/figtree.woff2' %}" as="font" type="font/woff2" crossorigin><link rel="preload" href="{% static 'fonts/source-serif-4.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{% static 'school.css' %}"><script src="{% static 'school.js' %}" type="module"></script>{% block extra_head %}{% endblock %}</head>
 <body{% if home %} class="home"{% endif %}><a class="skip" href="#main">Skip to content</a>
-{% if school.show_sample_notice %}<div class="sample">Preview website. Names, photographs, fees and events shown here are samples until the school approves its own content.</div>{% endif %}
+{% if demo_school %}<div class="sample"><b>DEMO DATA.</b> This is a demonstration. Every person, event, fee and result shown here is fictional.</div>{% elif school.show_sample_notice %}<div class="sample">Preview website. Names, photographs, fees and events shown here are samples until the school approves its own content.</div>{% endif %}
 <div class="utility"><div class="shell">
   <p class="announce">{% if school.announcement %}{% icon "megaphone" %}{% if school.announcement_link %}<a href="{{ school.announcement_link }}">{{ school.announcement }}</a>{% else %}<span>{{ school.announcement }}</span>{% endif %}{% else %}{% icon "pin" %}<span>{{ school.town }}</span>{% endif %}</p>
   <div class="links">{% if office_contact.phone %}<a href="tel:{{ office_contact.phone }}">{{ office_contact.phone }}</a>{% endif %}<a href="{% url 'intake:track' %}">Track application</a><a href="/careers/">Careers</a><a href="/directory/" aria-label="Search the website">{% icon "search" %}</a>
