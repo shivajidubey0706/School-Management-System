@@ -11,6 +11,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from office.demo import is_demo_school
 from publicsite.models import SchoolProfile
 from .models import letter_grade
 
@@ -94,7 +95,7 @@ def receipt(payment):
     fee = payment.fee
     story = letterhead('Fee receipt')
     if payment.is_demo:
-        story.append(text('DEMO RECEIPT. No money was received. This is not proof of payment.', DEMO))
+        story.append(text('DEMO RECEIPT. Fictional student. No money was received. This is not proof of payment.', DEMO))
     story += [details([('Receipt number', payment.reference), ('Date', f'{payment.received:%d %B %Y}'), ('Student', fee.student),
                        ('Admission number', fee.student.admission_number), ('Section', fee.student.classroom), ('Fee', fee.description),
                        ('Fee amount', f'Rs. {fee.amount}'), ('Amount received', f'Rs. {payment.amount}'),
@@ -106,5 +107,6 @@ def receipt(payment):
 
 def list_report(title, headers, rows):
     width = (landscape(A4)[0] - 32 * mm) / max(len(headers), 1)
-    return respond([text(title, HEAD), text(f'{len(rows)} records'), Spacer(1, 8), table([headers] + rows, [width] * len(headers))],
+    label = [text('DEMO DATA. Every person and record is fictional.', DEMO)] if is_demo_school() else []
+    return respond([text(title, HEAD), text(f'{len(rows)} records'), *label, Spacer(1, 8), table([headers] + rows, [width] * len(headers))],
                    f'{slugify(title)}.pdf', title, landscape(A4))

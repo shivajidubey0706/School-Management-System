@@ -21,10 +21,14 @@ Done means built, connected to the database and tested locally. See `TESTING.md`
 - [x] Demo data command and removal command
 - [x] Backup, restore and history pruning
 - [x] Automated tests and documentation
+- [x] Registration and activation with email codes, sign-in and password emails
+- [x] Emails for absence, homework, results and fees, with a delivery log
+- [x] Student performance pages for teachers
+- [x] Demo school with 500 students, in its own folder, with a safe reset
 
 Built, waiting for the school's own accounts:
 
-- [ ] Email delivery: SMTP settings
+- [ ] Email delivery: a Resend or Brevo key, or SMTP settings
 - [ ] SMS and WhatsApp: nothing is built, because this needs a paid provider
 - [ ] AI answers: `ANTHROPIC_API_KEY` (saved FAQs answer until then)
 - [ ] Online payments: Razorpay keys

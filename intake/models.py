@@ -177,16 +177,49 @@ class ApplicationEvent(models.Model):
 
 
 class Confirmation(models.Model):
-    """Outgoing email queue. A row stays pending until the mail server accepts it."""
+    """Outgoing email queue and delivery log. `delivered` is true only after the provider accepted the email."""
+    class Kind(models.TextChoices):
+        APPLICATION = "application", "Applications and enquiries"
+        CODE = "code", "Verification code"
+        ACCOUNT = "account", "Account"
+        LOGIN = "login", "Sign-in"
+        SECURITY = "security", "Password and security"
+        ATTENDANCE = "attendance", "Attendance"
+        HOMEWORK = "homework", "Homework"
+        RESULTS = "results", "Results"
+        FEES = "fees", "Fees"
+        TEST = "test", "Test"
+
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Waiting to be sent"
+        SENDING = "sending", "Sending"
+        ACCEPTED = "accepted", "Accepted by the email provider"
+        LOCAL = "local", "Saved on this PC, not sent"
+        FAILED = "failed", "Failed"
+        HELD = "held", "Not sent: email is not set up"
+        SKIPPED = "skipped", "Not sent: sample address"
+
     recipient = models.EmailField()
     subject = models.CharField(max_length=150)
     body = models.TextField()
-    delivered = models.BooleanField(default=False)
+    content = models.JSONField(default=dict, blank=True, editable=False)  # headings, facts and button for the designed version
+    kind = models.CharField("type", max_length=12, choices=Kind.choices, default=Kind.APPLICATION)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.HELD, db_index=True)
+    secret = models.BooleanField("content not kept", default=False, editable=False)  # codes and private links are never stored
+    attempts = models.PositiveSmallIntegerField(default=0)
+    error = models.CharField("last problem", max_length=300, blank=True)
+    provider = models.CharField(max_length=20, blank=True)
+    provider_id = models.CharField("provider's message number", max_length=200, blank=True)
+    subject_key = models.CharField(max_length=60, blank=True, editable=False)  # what it is about, such as homework:12
+    delivered = models.BooleanField("accepted", default=False)
+    next_try = models.DateTimeField(null=True, blank=True, editable=False)
+    sent_at = models.DateTimeField("accepted on", null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-created"]
+        ordering = ["-created", "-pk"]
         verbose_name = "email"
+        indexes = [models.Index(fields=["status", "next_try"])]
 
     def __str__(self):
         return self.subject

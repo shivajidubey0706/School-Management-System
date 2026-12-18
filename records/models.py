@@ -107,6 +107,40 @@ class Student(models.Model):
         return self.user.get_full_name() or self.user.get_username()
 
 
+class AccountEmail(models.Model):
+    """What an account holder has confirmed and chosen about email."""
+    user = models.OneToOneField(USER, on_delete=models.CASCADE, related_name='email_choices')
+    verified = models.EmailField('confirmed address', blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    school_updates = models.BooleanField('Email me about attendance, homework, results and fees', default=True)
+
+    def __str__(self):
+        return f'{self.user}'
+
+
+class EmailCode(models.Model):
+    """A one-time code sent by email. Only a keyed hash of the code is stored."""
+    class Purpose(models.TextChoices):
+        REGISTER = 'register', 'Registration'
+        ACTIVATE = 'activate', 'Account activation'
+        CHANGE = 'change', 'Change of email'
+
+    purpose = models.CharField(max_length=10, choices=Purpose.choices)
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, null=True, related_name='+')
+    email = models.EmailField()
+    code_hash = models.CharField(max_length=64, blank=True)
+    data = models.JSONField(default=dict)  # a registration waits here until the address is confirmed. The password is already hashed.
+    expires = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sends = models.PositiveSmallIntegerField(default=0)
+    last_sent = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.get_purpose_display()} · {self.created:%d %b %Y}'
+
+
 class Teacher(models.Model):
     user = models.OneToOneField(USER, on_delete=models.PROTECT, related_name='school_teacher')
     employee_code = models.CharField(max_length=40, unique=True)
@@ -508,7 +542,7 @@ class Payment(models.Model):
 
     @property
     def is_demo(self):
-        return self.mode == self.Mode.DEMO
+        return self.mode == self.Mode.DEMO or self.fee.student.is_demo
 
     def clean(self):
         if self.received and self.received > timezone.localdate():

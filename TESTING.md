@@ -4,7 +4,7 @@ Checked on Windows 11 with Python 3.14, Django 5.2.20 and SQLite.
 
 | Check | Result |
 |---|---|
-| `manage.py test` | 130 tests pass on SQLite. On PostgreSQL 129 pass and one SQLite-only test is skipped |
+| `manage.py test` | 175 tests pass on SQLite. On PostgreSQL 174 pass and one SQLite-only test is skipped |
 | `manage.py makemigrations --check` | No missing migrations |
 | Link crawl as visitor, administrator, office clerk, teacher (two), parent, student | No broken or forbidden links. The administrator crawl stopped at its 2,600-page limit |
 | `/admin/` pages | All open, except five add pages that are disabled on purpose |
@@ -35,6 +35,18 @@ Checked on 18 December for the principal, notification and privacy changes:
 | Link crawl as visitor, principal, administrator, clerk, teachers, parent, student | No broken links. The principal and administrator crawls stopped at their page limits |
 | Headless Chrome: new and changed pages at 1440, 820 and 390 pixels | No sideways scrolling or script errors |
 
+Checked on 18 December for the demo school, accounts and email:
+
+| Check | Result |
+|---|---|
+| Update of a copy of the real database | 1,794 rows compared, none missing or changed |
+| Scripted visit as all five demo accounts, with a local SMTP server | 69 checks pass: registration with a code, sign-in, access limits, attendance, homework, marks, publishing, fees, receipt, report card, reminders, password change and reset, sign-out, exports and reports |
+| Resend and Brevo code | Tested against a local web server that plays the provider: accepted, refused, busy and unclear answers |
+| Add, edit and delete in every office module | Works as administrator and, within the role's limits, as principal |
+| Link crawl as visitor, teacher, parent and student | No broken links. The principal and administrator crawls stopped at 900 pages each |
+| 31 pages at 1440, 820 and 390 pixels | No sideways scrolling or script errors |
+| Demo reset and rebuild | Removes demo records only |
+
 ## What the tests cover
 
 Principal access and limits, reports, absence and homework notifications, notification history, consent, access between families, sessions, branding, homepage slides and sections, calendar, sign-in choices, public pages, forms and validation, duplicate applications, file types and sizes, private files, tracking, corrections, admission to student, recruitment, portal access limits, attendance, marks and publishing, timetable clashes, fees, demo payments, payment signatures and webhook, email queue, password links, roles, record management, exports, audit log, visitor and login counts, lockout, chatbot replies, limits and failures, demo setup and removal, restore safety.
@@ -43,7 +55,7 @@ Principal access and limits, reports, absence and homework notifications, notifi
 
 These need real accounts or a server, so only simulated replies were tested:
 
-- Email through a real SMTP provider
+- Email through a real provider to a real inbox
 - AI answers with a real Anthropic API key
 - Razorpay payments and webhook
 - Deployment on Render itself, including Gunicorn, which does not run on Windows
@@ -52,10 +64,12 @@ These need real accounts or a server, so only simulated replies were tested:
 
 ## Known limits
 
-- Portal notifications are seen after sign-in. They are not sent by email, SMS or WhatsApp.
+- Family notifications go to the portal and by email. There is no SMS or WhatsApp.
+- Email is sent by the web process. If it stops at that moment, run `manage.py send_emails`.
+- The email log shows provider acceptance. Later bounces are only visible at the provider.
 - Announcements scheduled for later appear on time but do not send a notification.
 - Absences are announced for registers up to seven days old.
 - Students cannot hand in homework online, and there is no second sign-in step for office accounts.
 - PDF files use a font without Hindi characters. CSV exports and the website support Hindi.
-- Applicants track status with reference and email. There is no one-time code.
+- Applicants track status with reference and email. They do not need a one-time code.
 - `Start-School.cmd` uses Django's local server. Use `compose.yaml` for public hosting.

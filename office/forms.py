@@ -375,6 +375,10 @@ class AdmitForm(forms.Form):
         self.fields["guardian"].queryset = parents()
 
 
+class TestEmailForm(forms.Form):
+    address = forms.EmailField(label="Send a test email to")
+
+
 class ChargeForm(forms.Form):
     label = forms.CharField(max_length=180, label="Description on the fee bill")
     due_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))

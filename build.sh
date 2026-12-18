@@ -8,5 +8,6 @@ python manage.py migrate --noinput
 python manage.py ensure_admin
 case "${DEMO_DATA:-}" in
   website|full) python manage.py seed_school_demo ;;
+  school) python manage.py seed_demo_school ;;
   *) echo "Demo data is off." ;;
 esac

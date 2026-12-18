@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>{{ subject }}</title></head>
+<body style="margin:0;padding:0;background:#eef1f7;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1d2740">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f7"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #dbe1ed">
+<tr><td style="background:#0b1f4b;padding:24px 32px;border-bottom:4px solid #c69a3d"><span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:28px;color:#ffffff">{{ school.school_name }}</span>{% if school.town %}<br><span style="font-size:13px;line-height:20px;color:#ccd5ea">{{ school.town }}</span>{% endif %}</td></tr>
+<tr><td style="padding:30px 32px 26px;font-size:16px;line-height:25px">
+{% if mail.demo_for %}<p style="margin:0 0 18px;padding:10px 14px;background:#fdf6e3;border:1px solid #e6cf94;border-radius:6px;font-size:14px;line-height:21px"><b>Demo data.</b> This message is about fictional people. It was written for {{ mail.demo_for }}.</p>{% endif %}
+<h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:25px;line-height:32px;color:#0b1f4b">{{ mail.heading|default:subject }}</h1>
+{% if mail.name %}<p style="margin:0 0 14px">Dear {{ mail.name }},</p>{% endif %}
+{% for line in mail.lines %}<p style="margin:0 0 14px">{{ line|linebreaksbr }}</p>{% endfor %}
+{% if mail.code %}<p style="margin:22px 0;text-align:center"><span style="display:inline-block;padding:14px 26px;background:#f3f5fa;border:1px solid #cfd6e4;border-radius:8px;font-family:Consolas,Menlo,monospace;font-size:32px;line-height:38px;letter-spacing:8px;color:#0b1f4b">{{ mail.code }}</span></p>{% endif %}
+{% if mail.facts %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border-top:1px solid #dbe1ed">{% for label, value in mail.facts %}<tr><td width="38%" style="padding:10px 8px 10px 0;border-bottom:1px solid #dbe1ed;font-size:14px;line-height:21px;color:#5b6680;vertical-align:top">{{ label }}</td><td style="padding:10px 0;border-bottom:1px solid #dbe1ed;font-size:15px;line-height:21px;vertical-align:top">{{ value }}</td></tr>{% endfor %}</table>{% endif %}
+{% if mail.button %}<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px"><tr><td style="background:#0b1f4b;border-radius:6px"><a href="{{ mail.button.1 }}" style="display:inline-block;padding:12px 24px;font-size:16px;line-height:22px;color:#ffffff;text-decoration:none">{{ mail.button.0 }}</a></td></tr></table>{% endif %}
+{% if mail.note %}<p style="margin:20px 0 0;font-size:14px;line-height:21px;color:#5b6680">{{ mail.note }}</p>{% endif %}
+</td></tr>
+<tr><td style="padding:18px 32px;background:#f6f8fc;border-top:1px solid #dbe1ed;font-size:13px;line-height:20px;color:#5b6680">{{ school.full_name }}<br>This is an automatic message. The school never asks for your password or code by email or phone.{% if mail.choice %}<br><a href="{{ site }}/portal/profile/" style="color:#23438f">Choose which emails you receive</a>{% endif %}</td></tr>
+</table></td></tr></table></body></html>

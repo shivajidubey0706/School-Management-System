@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.db import DatabaseError
 from django.utils import timezone
 
+from records.accounts import remember_browser
 from .models import PageView, UserActivity
 
 log = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ def actor(get_response):
     def middleware(request):
         token = current_actor.set(request)
         try:
-            return get_response(request)
+            return remember_browser(request, get_response(request))
         finally:
             current_actor.reset(token)
     return middleware

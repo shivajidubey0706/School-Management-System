@@ -5,35 +5,37 @@ from decimal import Decimal, InvalidOperation
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth import login as sign_in
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordResetForm
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.views import LoginView, PasswordChangeView, PasswordResetConfirmView
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Max, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme, urlencode
+from django.utils.encoding import force_bytes
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode, urlsafe_base64_encode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from config.security import limit_posts
 from config.storage import send_private
-from intake.notifications import email_configured
+from intake.notifications import email_state, email_usable, without_waiting
 from office.models import Notification
 from office.notify import notify_staff
-from publicsite.models import SchoolProfile
-from . import payments, pdfs
+from . import accounts, payments, pdfs
 from .access import allowed_subjects, documents_for, family, is_class_teacher, notices_for, teaching_rooms, user_rooms
-from .forms import ProfileForm, RegistrationForm
-from .models import (WEEKDAYS, Assignment, Attendance, Document, ExamPaper, Fee, GatewayOrder, Guardian, Notice, Payment, Result,
-                     Student, Timetable)
+from .forms import ActivateForm, CodeForm, ProfileForm, RegistrationForm
+from .models import (WEEKDAYS, AccountEmail, Assignment, Attendance, Document, EmailCode, ExamPaper, Fee, GatewayOrder, Guardian, Notice, Payment, Result,
+                     Student, Timetable, letter_grade)
 
+User = get_user_model()
 login = login_required(login_url='records:login')
 
 
@@ -167,10 +169,25 @@ def consent(request):
 def profile(request):
     form = ProfileForm(request.POST or None, user=request.user)
     if request.method == 'POST' and form.is_valid():
-        form.save()
+        old, new = request.user.email, form.cleaned_data['email']
+        confirm = bool(new) and new != old and email_usable()
+        form.save(keep_email=confirm)
+        if confirm:
+            return begin_code(request, accounts.start_code(EmailCode.Purpose.CHANGE, new, request.user), accounts.person_name(request.user))
+        if old and new != old:
+            accounts.send_security(request.user, 'Your email address was changed', 'Your school account no longer uses this email address.', request, old)
         messages.success(request, 'Your details have been updated.')
         return redirect('records:profile')
-    return render(request, 'records/profile.html', {'form': form, 'record': form.record})
+    return render(request, 'records/profile.html', {'form': form, 'record': form.record, 'email_state': email_state(),
+                                                    'choices': AccountEmail.objects.filter(user=request.user).first()})
+
+
+@private
+@require_POST
+def end_sessions(request):
+    count = accounts.end_other_sessions(request)
+    messages.success(request, f'Signed out of {count} other browser{"" if count == 1 else "s"}.' if count else 'You are not signed in anywhere else.')
+    return redirect('records:profile')
 
 
 @never_cache
@@ -180,32 +197,138 @@ def register(request):
         return redirect('records:home')
     form = RegistrationForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
+        details, email = form.details(), form.cleaned_data['email']
+        if email_usable():
+            return begin_code(request, accounts.start_code(EmailCode.Purpose.REGISTER, email, data=details), form.cleaned_data['full_name'])
+        # Nobody can confirm the address, so the account stays closed until a person checks it.
         with transaction.atomic():
-            user = form.save()
-            notify_staff('records.change_guardian', 'New parent registration', f'{user.get_full_name()} is waiting to be linked to a child.',
-                         f'/office/parents/{user.school_guardian.pk}/')
+            user = accounts.create_parent(details, email, active=False, verified=False)
+            tell_office(user, 'New parent registration to approve', 'The email address is not confirmed, because email is not set up. Check the person, then allow portal access.')
+        return render(request, 'records/password_message.html', {'heading': 'Registration received',
+            'text': 'Email is not set up on this website, so no code was sent. The school office will check your details and open your account.'})
+    return render(request, 'records/register.html', {'form': form, 'email_state': email_state()})
+
+
+def tell_office(user, title, text):
+    notify_staff('records.change_guardian', title, f'{user.get_full_name()}. {text}', f'/office/parents/{user.school_guardian.pk}/')
+
+
+def begin_code(request, entry, name=''):
+    """Send the first code and continue on the page where it is entered."""
+    sent, message = accounts.send_code(entry, name)
+    (messages.success if sent else messages.error)(request, message)
+    request.session['email_code'] = entry.pk
+    return redirect('records:verify')
+
+
+@never_cache
+@limit_posts('verify', 40)
+def verify(request):
+    """Enter the emailed code. The session decides which code is meant, so it only works in the browser that asked."""
+    Purpose = EmailCode.Purpose
+    entry = EmailCode.objects.filter(pk=request.session.get('email_code'), used_at=None).first()
+    if entry is None or (entry.purpose == Purpose.CHANGE and entry.user_id != request.user.pk):
+        return redirect('records:login')
+    if request.method == 'POST' and 'resend' in request.POST:
+        if entry.purpose == Purpose.ACTIVATE:  # the reply must not reveal whether the account exists
+            if entry.user:
+                without_waiting(accounts.send_code, entry, accounts.person_name(entry.user))
+            messages.info(request, 'If the details match an account, a new code follows. You can ask once a minute, up to four times.')
+        else:
+            sent, message = accounts.send_code(entry, entry.data.get('first_name', ''))
+            (messages.success if sent else messages.error)(request, message)
+        return redirect('records:verify')
+    form = CodeForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        details = dict(entry.data)
+        if entry.purpose == Purpose.REGISTER and User.objects.filter(username__iexact=details['username']).exists():
+            messages.error(request, 'That username was taken in the meantime. Please register again with another one.')
+            return redirect('records:register')
+        error = accounts.check_code(entry, form.cleaned_data['code'])
+        if not error:
+            del request.session['email_code']
+            return finish_code(request, entry, details)
+        form.add_error('code', error)
+    return render(request, 'records/verify.html', {'form': form, 'entry': entry, 'email_state': email_state(), 'minutes': accounts.CODE_MINUTES})
+
+
+def finish_code(request, entry, details):
+    """The address is proven. Complete what the person started."""
+    if entry.purpose == EmailCode.Purpose.REGISTER:
+        with transaction.atomic():
+            user = accounts.create_parent(details, entry.email, active=True, verified=True)
+            tell_office(user, 'New parent registration', 'Waiting to be linked to a child.')
+            accounts.send_welcome(user, 'Parent', 'The school office will link your child after checking your details. Until then you will not see any student records.')
+        request.quiet_sign_in = True  # the welcome email already says that the account was opened
         sign_in(request, user, backend='django.contrib.auth.backends.ModelBackend')
         messages.success(request, 'Your account is ready. The school office will link your child after checking your details.')
         return redirect('records:home')
-    return render(request, 'records/register.html', {'form': form})
+    user = entry.user
+    if entry.purpose == EmailCode.Purpose.ACTIVATE:
+        if not user.is_active or user.has_usable_password() or user.email.lower() != entry.email.lower():
+            return redirect('records:login')
+        accounts.confirm_email(user, entry.email)
+        return redirect('records:set_password', urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user))
+    old, user.email = user.email, entry.email
+    user.save(update_fields=['email'])
+    accounts.confirm_email(user, entry.email)
+    if old:
+        accounts.send_security(user, 'Your email address was changed', 'Your school account no longer uses this email address.', request, old)
+    messages.success(request, 'Your new email address is confirmed.')
+    return redirect('records:profile')
+
+
+@never_cache
+@limit_posts('activate', 10)
+def activate(request):
+    """First sign-in for students, teachers and office staff whose accounts the school created."""
+    if request.user.is_authenticated:
+        return redirect('records:home')
+    state = email_state()
+    form = ActivateForm(request.POST or None)
+    if request.method == 'POST' and state != 'off' and form.is_valid():
+        email = form.cleaned_data['email']
+        user = accounts.find_dormant(form.cleaned_data['number'].strip(), email)
+        # The same page follows either way, so nobody can test which accounts exist.
+        entry = accounts.start_code(EmailCode.Purpose.ACTIVATE, email, user)
+        if user:
+            without_waiting(accounts.send_code, entry, accounts.person_name(user))
+        request.session['email_code'] = entry.pk
+        messages.info(request, 'If these details match an account that is not active yet, we have emailed a code to that address.')
+        return redirect('records:verify')
+    return render(request, 'records/activate.html', {'form': form, 'email_state': state})
+
+
+class ChangePassword(PasswordChangeView):
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        accounts.send_security(self.request.user, 'Your password was changed', 'The password of your school account was changed.', self.request)
+        return response
+
+
+class SetPassword(PasswordResetConfirmView):
+    def form_valid(self, form):
+        first = not self.user.has_usable_password()
+        response = super().form_valid(form)
+        if first:
+            accounts.send_security(self.user, 'Your school account is active', 'You chose a password, so your school account is now active. You can sign in with your username.', self.request)
+        else:
+            accounts.send_security(self.user, 'Your password was reset', 'The password of your school account was reset.', self.request)
+        return response
 
 
 @never_cache
 @limit_posts('forgot', 5)
 def forgot_password(request):
     """Email a reset link. The reply never reveals whether an account exists."""
-    ready = email_configured()
-    form = PasswordResetForm(request.POST or None)
-    if request.method == 'POST' and ready and form.is_valid():
-        try:
-            form.save(request=request, use_https=request.is_secure(), email_template_name='records/password_email.txt',
-                      subject_template_name='records/password_subject.txt', extra_email_context={'school': SchoolProfile.load()})
-        except OSError:
-            messages.error(request, 'The email could not be sent. Please contact the school office.')
-        else:
-            return render(request, 'records/password_message.html', {'heading': 'Check your email',
-                'text': 'If an account uses that address, a link to set a new password has been sent.'})
-    return render(request, 'records/forgot.html', {'form': form, 'ready': ready})
+    state = email_state()
+    form = accounts.ResetForm(request.POST or None)
+    if request.method == 'POST' and state != 'off' and form.is_valid():
+        form.save(request=request)
+        text = ('If an account uses that address, we have emailed a link to set a new password. If nothing arrives in 10 minutes, contact the school office.' if state == 'ready'
+                else 'If an account uses that address, the email with the link was saved in the test-emails folder on this PC. Nothing was sent.')
+        return render(request, 'records/password_message.html', {'heading': 'Check your email' if state == 'ready' else 'Practice mode', 'text': text})
+    return render(request, 'records/forgot.html', {'form': form, 'ready': state != 'off', 'email_state': state})
 
 
 @private
@@ -270,7 +393,7 @@ def student(request, pk, section=None):
     elif section == 'homework':
         context['page'] = Paginator(homework, 12).get_page(request.GET.get('page'))
     elif section == 'fees':
-        context.update(fees=fees, payments=Payment.objects.filter(fee__student=person).select_related('fee'),
+        context.update(fees=fees, payments=Payment.objects.filter(fee__student=person).select_related('fee__student'),
                        due=fees.filter(balance_total__gt=0).aggregate(s=Sum('balance_total'))['s'] or 0)
     elif section == 'documents':
         context.update(documents=Document.objects.filter(student=person).defer('pdf'), shared=documents_for(request.user))
@@ -393,6 +516,51 @@ def classroom(request, pk):
         'results': tests.order_by('-pk')[:40], 'papers': ExamPaper.objects.filter(classroom=room, subject__in=subjects).select_related('exam', 'subject')
         .annotate(entered=Count('results')), 'week': week_grid(Timetable.objects.filter(classroom=room).select_related('subject', 'teacher')),
         'notices': notices_for(request.user, [room])[:5], 'subjects': subjects, 'today': timezone.localdate()})
+
+
+def percent_of(rows):
+    total = sum(row.out_of for row in rows)
+    return round(float(sum(row.marks for row in rows)) / float(total) * 100, 1) if total else None
+
+
+@private
+def performance(request, pk, student=None):
+    """Marks and attendance of one section, or of one student in it. Subject teachers see only their own subjects."""
+    room = get_room(request, pk)
+    lead, subjects = is_class_teacher(request.user, room), allowed_subjects(request.user, room)
+    people = list(room.students.filter(status='active').select_related('user'))
+    marks = Result.objects.filter(student__in=people, subject__in=subjects).select_related('subject', 'paper__exam')
+    dates = {row['assessment']: row['day'] or date.max for row in marks.order_by().values('assessment').annotate(day=Max('paper__date'))}
+    tests = sorted(dates, key=lambda name: (dates[name], name))
+    present = {row['student']: round(row['here'] / row['total'] * 100) for row in Attendance.objects.filter(student__in=people).order_by().values('student')
+               .annotate(total=Count('pk'), here=Count('pk', filter=Q(status='P')))} if lead else {}
+    if student:
+        person = next((item for item in people if item.pk == student), None)
+        if not person:
+            raise Http404
+        groups = [(name, [row for row in marks if row.student_id == person.pk and row.assessment == name]) for name in tests]
+        groups = [{'name': name, 'rows': rows, 'percent': percent_of(rows)} for name, rows in groups if rows]
+        graph = {'title': 'Progress', 'axis': 'Assessment', 'kind': 'bar', 'labels': [g['name'] for g in groups], 'series': [{'name': 'Marks', 'values': [g['percent'] for g in groups]}], 'unit': '%', 'note': '', 'url': ''}
+        return render(request, 'records/performance_student.html', {'room': room, 'lead': lead, 'person': person, 'groups': groups[::-1], 'attendance': present.get(person.pk), 'charts': [graph] if groups else []})
+    chosen = request.GET.get('test') if request.GET.get('test') in tests else tests[-1] if tests else ''
+    before = tests[tests.index(chosen) - 1] if chosen and tests.index(chosen) else ''
+    table, by_subject = {}, {}
+    for row in marks.filter(assessment__in=[chosen, before]):
+        table.setdefault((row.student_id, row.assessment), []).append(row)
+        if row.assessment == chosen:
+            by_subject.setdefault(row.subject.name, []).append(row)
+    names = sorted(by_subject)
+    rows = []
+    for person in people:
+        now, old = table.get((person.pk, chosen), []), percent_of(table.get((person.pk, before), []))
+        found, score = {row.subject.name: row for row in now}, percent_of(now)
+        rows.append({'person': person, 'marks': [found.get(name) for name in names], 'percent': score, 'grade': letter_grade(score) if score is not None else '',
+                     'change': round(score - old, 1) if score is not None and old is not None else None, 'attendance': present.get(person.pk)})
+    if request.GET.get('sort') == 'marks':
+        rows.sort(key=lambda row: -(row['percent'] if row['percent'] is not None else -1))
+    graph = {'title': f'Section average, {chosen}', 'axis': 'Subject', 'kind': 'bar', 'labels': names, 'series': [{'name': 'Average', 'values': [percent_of(by_subject[name]) for name in names]}], 'unit': '%', 'note': '', 'url': ''}
+    return render(request, 'records/performance.html', {'room': room, 'lead': lead, 'tests': tests[::-1], 'chosen': chosen, 'before': before, 'subjects': names, 'rows': rows, 'sort': request.GET.get('sort', ''),
+                                                        'charts': [graph] if names else []})
 
 
 @private

@@ -1,0 +1,4 @@
+{% extends "records/signin.html" %}{% block title %}Enter your code{% endblock %}
+{% block content %}<h1>Enter your code</h1><p>The code was requested for <strong>{{ entry.email }}</strong>. It works for {{ minutes }} minutes.</p>{% include "parts/practice.html" %}
+<form method="post">{% csrf_token %}{% for field in form %}{% include "parts/field.html" %}{% endfor %}<button class="btn">Confirm</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="resend" value="1"><button class="linkbtn">Send a new code</button></form><p class="helptext">Nothing arrived? Look in the spam folder and check the address above. The school never asks for this code by phone.</p><p><a href="{% url 'records:login' %}">Back to sign in</a></p>{% endblock %}

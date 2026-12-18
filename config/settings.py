@@ -8,16 +8,27 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TESTING = "test" in sys.argv
+# Set by Start-Demo.cmd. The demo school lives in its own folder, so it never mixes with real records.
+DEMO_SCHOOL = os.environ.get("SCHOOL_DEMO") == "1"
+given_folder = os.environ.get("DATA_DIR")
 if (BASE_DIR / ".env").is_file() and not TESTING:
     from dotenv import load_dotenv
     load_dotenv(BASE_DIR / ".env", override=False)
+if DEMO_SCHOOL:
+    # Email settings in .env are used, but never the real database, uploads, folder or live payment keys.
+    for name in ("DATABASE_URL", "S3_BUCKET", "DATA_DIR", "SCHOOL_PRODUCTION"):
+        os.environ.pop(name, None)
+    if given_folder:
+        os.environ["DATA_DIR"] = given_folder
+    if not os.environ.get("RAZORPAY_KEY_ID", "").startswith("rzp_test_"):
+        os.environ.pop("RAZORPAY_KEY_ID", None)
 
 
 def env_list(name, default=""):
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
-DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
+DATA_DIR = Path(os.environ.get("DATA_DIR") or BASE_DIR / ("demo-data" if DEMO_SCHOOL else "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 # Render sets RENDER=true on every service, so debug mode can never be left on there by mistake.
 ON_RENDER = bool(os.environ.get("RENDER"))
@@ -164,19 +175,49 @@ AXES_RESET_ON_SUCCESS = True
 AXES_CLIENT_IP_CALLABLE = "config.security.client_ip"
 AXES_LOCKOUT_TEMPLATE = "records/locked.html"
 
-# Email. With no SMTP host configured, messages stay in the queue and are shown as "not sent".
+# Email. Without a provider nothing is sent, and the office sees every message marked "Not sent".
+# "local" saves emails as files on this PC for practice. It exists only in local development.
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or (
-    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.dummy.EmailBackend")
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
+EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "").strip().lower() or (
+    "resend" if RESEND_API_KEY else "brevo" if BREVO_API_KEY else "smtp" if EMAIL_HOST else "local" if DEMO_SCHOOL and DEBUG else "")
+MAIL_PROVIDERS = {  # name: (backend, settings it needs)
+    "resend": ("config.mail.ResendBackend", ["RESEND_API_KEY", "DEFAULT_FROM_EMAIL"]),
+    "brevo": ("config.mail.BrevoBackend", ["BREVO_API_KEY", "DEFAULT_FROM_EMAIL"]),
+    "smtp": ("django.core.mail.backends.smtp.EmailBackend", ["EMAIL_HOST"]),
+}
+if DEBUG:
+    MAIL_PROVIDERS["local"] = ("django.core.mail.backends.filebased.EmailBackend", [])
+if EMAIL_PROVIDER and EMAIL_PROVIDER not in MAIL_PROVIDERS:
+    raise ImproperlyConfigured(f"EMAIL_PROVIDER must be one of: {', '.join(MAIL_PROVIDERS)}.")
+mail_backend, mail_needs = MAIL_PROVIDERS.get(EMAIL_PROVIDER, ("", ["EMAIL_PROVIDER"]))
+EMAIL_MISSING = [name for name in mail_needs if not os.getenv(name)]
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or ("django.core.mail.backends.dummy.EmailBackend" if EMAIL_MISSING else mail_backend)
+EMAIL_FILE_PATH = DATA_DIR / "test-emails"
 EMAIL_PORT = int(os.getenv("EMAIL_PORT") or "587")
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "1") == "1"
-EMAIL_TIMEOUT = 5
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL") == "1"  # port 465
+if EMAIL_USE_SSL:
+    EMAIL_USE_TLS = False
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "webmaster@localhost"
+EMAIL_REPLY_TO = os.getenv("EMAIL_REPLY_TO", "")
+EMAIL_IN_BACKGROUND = not TESTING  # pages do not wait for the provider
+EMAIL_EVERY_LOGIN = os.getenv("EMAIL_EVERY_LOGIN", "1") == "1"  # "0" emails only sign-ins from a new browser
+# Addresses such as name@example.test can never receive email, so nothing is submitted for them.
+EMAIL_SKIP_RESERVED = not TESTING
+# Emails for the five demo sign-in accounts go here instead, so a demonstration can show them arriving.
+DEMO_EMAIL_TO = os.getenv("DEMO_EMAIL_TO", "")
+# Links in emails need the full address of the website.
+SITE_URL = (os.getenv("SITE_URL") or (f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}" if os.getenv("RENDER_EXTERNAL_HOSTNAME") else "")
+            or (f"http://127.0.0.1:{os.getenv('SCHOOL_PORT') or 8000}" if DEBUG else f"https://{ALLOWED_HOSTS[0]}" if ALLOWED_HOSTS else "")).rstrip("/")
 SCHOOL_OFFICE_EMAIL = os.getenv("SCHOOL_OFFICE_EMAIL", "")
 
-# Demo content on a public server is opt-in: "website" (sample wording) or "full" (also fictional people).
+# Demo content on a public server is opt-in: "website" (sample wording), "full" (also a few fictional people)
+# or "school" (500 fictional students, see seed_demo_school).
 DEMO_DATA = os.getenv("DEMO_DATA", "")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "")
 

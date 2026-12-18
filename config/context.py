@@ -1,5 +1,6 @@
 from django.utils.functional import SimpleLazyObject
 
+from office.demo import is_demo_school
 from publicsite.catalog import NAVIGATION, PAGES
 from publicsite.models import ContactDetails, SchoolProfile
 
@@ -15,5 +16,6 @@ def school(request):
         "navigation": MENU,
         "school": SimpleLazyObject(SchoolProfile.load),
         "office_contact": SimpleLazyObject(lambda: ContactDetails.objects.first() or ContactDetails()),
+        "demo_school": SimpleLazyObject(is_demo_school),
         "unread_notifications": SimpleLazyObject(unread),
     }

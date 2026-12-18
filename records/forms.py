@@ -1,11 +1,10 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
-
-from django.utils import timezone
+from django.contrib.auth.hashers import make_password
 
 from intake.forms import check_phone
-from .models import Document, Guardian, Student, Teacher
+from .models import AccountEmail, Document, Guardian, Student, Teacher
 
 
 class RegistrationForm(UserCreationForm):
@@ -25,14 +24,27 @@ class RegistrationForm(UserCreationForm):
     def clean_phone(self):
         return check_phone(self.cleaned_data['phone'])
 
-    def save(self, commit=True):
-        user = super().save(commit=False)
-        user.email = self.cleaned_data['email']
+    def details(self):
+        """What is kept until the email address is confirmed. The password is hashed first."""
         first, _, last = self.cleaned_data['full_name'].strip().partition(' ')
-        user.first_name, user.last_name = first[:150], last[:150]
-        user.save()
-        Guardian.objects.create(user=user, phone=self.cleaned_data['phone'], consent_at=timezone.now())
-        return user
+        return {'username': self.cleaned_data['username'], 'first_name': first[:150], 'last_name': last[:150], 'phone': self.cleaned_data['phone'],
+                'password': make_password(self.cleaned_data['password1'])}
+
+
+class CodeForm(forms.Form):
+    code = forms.CharField(label='6-digit code', max_length=12, widget=forms.TextInput(
+        attrs={'inputmode': 'numeric', 'autocomplete': 'one-time-code', 'autofocus': True, 'class': 'code'}))
+
+    def clean_code(self):
+        code = ''.join(self.cleaned_data['code'].split())
+        if not (len(code) == 6 and code.isascii() and code.isdigit()):
+            raise forms.ValidationError('Enter the 6 digits from the email.')
+        return code
+
+
+class ActivateForm(forms.Form):
+    number = forms.CharField(label='Username, admission number or employee code', max_length=150)
+    email = forms.EmailField(label='Email address', help_text='The address that the school office has for you.')
 
 
 class ProfileForm(forms.Form):
@@ -40,11 +52,14 @@ class ProfileForm(forms.Form):
     email = forms.EmailField(required=False)
     phone = forms.CharField(max_length=30, required=False)
     address = forms.CharField(max_length=500, required=False, widget=forms.Textarea(attrs={'rows': 3}))
+    school_updates = forms.BooleanField(required=False, label='Email me about attendance, homework, results and fees',
+        help_text='Emails about sign-ins and passwords are always sent, to protect your account.')
 
     def __init__(self, *args, user, **kwargs):
         self.user = user
         self.record = next((r for r in (model.objects.filter(user=user).first() for model in (Student, Teacher, Guardian)) if r), None)
-        initial = {'email': user.email}
+        choices = AccountEmail.objects.filter(user=user).first()
+        initial = {'email': user.email, 'school_updates': choices.school_updates if choices else True}
         if self.record:
             initial.update(phone=self.record.phone, address=self.record.address)
         super().__init__(*args, initial=initial, **kwargs)
@@ -54,9 +69,12 @@ class ProfileForm(forms.Form):
     def clean_phone(self):
         return check_phone(self.cleaned_data['phone'])
 
-    def save(self):
-        self.user.email = self.cleaned_data['email']
-        self.user.save(update_fields=['email'])
+    def save(self, keep_email=False):
+        """With `keep_email` the address stays as it was until the new one is confirmed."""
+        AccountEmail.objects.update_or_create(user=self.user, defaults={'school_updates': self.cleaned_data['school_updates']})
+        if not keep_email:
+            self.user.email = self.cleaned_data['email']
+            self.user.save(update_fields=['email'])
         if self.record:
             self.record.phone = self.cleaned_data['phone']
             self.record.address = self.cleaned_data['address']

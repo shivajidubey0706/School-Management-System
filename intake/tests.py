@@ -138,7 +138,7 @@ class IntakeTests(TestCase):
     @override_settings(EMAIL_BACKEND=LOCMEM)
     def test_refused_email_stays_pending(self):
         item = Confirmation.objects.create(recipient="guest@example.test", subject="Hi", body="Hi")
-        with patch("intake.notifications.send_mail", side_effect=OSError), self.assertLogs("intake.notifications", "WARNING"):
+        with patch("django.core.mail.backends.locmem.EmailBackend.send_messages", side_effect=OSError), self.assertLogs("intake.notifications", "WARNING"):
             self.assertFalse(deliver(item.pk))
         item.refresh_from_db()
         self.assertFalse(item.delivered)

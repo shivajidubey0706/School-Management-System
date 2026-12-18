@@ -6,7 +6,7 @@ USER = settings.AUTH_USER_MODEL
 
 
 class Notification(models.Model):
-    """A message inside the portal. Nothing here is sent by email or SMS."""
+    """A message inside the portal. The email log is kept separately in intake.Confirmation."""
     class Kind(models.TextChoices):
         ATTENDANCE = "attendance", "Attendance"
         HOMEWORK = "homework", "Homework"
@@ -99,6 +99,18 @@ class SeedMarker(models.Model):
     """Remembers finished demo stages, so deleted demo rows are not recreated."""
     name = models.CharField(max_length=60, unique=True)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class DemoRecord(models.Model):
+    """One record that the demo school created. A reset deletes only what is listed here."""
+    model = models.CharField(max_length=60)
+    object_id = models.BigIntegerField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["model", "object_id"], name="unique_demo_record")]
+
+    def __str__(self):
+        return f"{self.model} {self.object_id}"
 
 
 class StoredFile(models.Model):

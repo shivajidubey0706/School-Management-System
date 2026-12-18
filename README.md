@@ -17,6 +17,8 @@ School website, admissions, teacher recruitment, office dashboard and student, p
 2. Double-click `Start-School.cmd`. It installs packages if needed, updates the database, adds demo data once and starts the site at http://127.0.0.1:8000/. In the original folder layout, `Start-School-v2.cmd` does the same on port 8001.
 3. Sign in to `/office/` as `sps.demo.admin`. The password is in `data/demo-access.txt`.
 
+To show the system with a full fictional school of 500 students, double-click `Start-Demo.cmd`. See `DEMO.md`.
+
 By hand, in this folder:
 
 ```powershell
@@ -48,13 +50,13 @@ If you start with the root `.venv`, use `..\..\.venv\Scripts\python` in these co
    - **School profile > Privacy policy**: name a privacy contact, enter how long records are kept, and fill in the approval date after the school has approved the policy.
 6. Remove the demo: run `manage.py backup_school`, then `manage.py remove_demo_data` to preview and `manage.py remove_demo_data --yes` to delete.
 
-**Who can do what in the portal.** A class teacher of a section takes attendance and manages every subject there. A subject teacher sees only the subjects given under **Subject allocations**. Parents can register themselves, but see no student until the office links one. Examination marks appear to families only when the office ticks "Results published", and teachers cannot change them after that.
+**Who can do what in the portal.** A class teacher of a section takes attendance and manages every subject there. A subject teacher sees only the subjects given under **Subject allocations**. Parents can register themselves with a code sent by email, but see no student until the office links one. Students, teachers and staff choose their own password at `/portal/activate/` when the office has recorded their email address. Examination marks appear to families only when the office ticks "Results published", and teachers cannot change them after that.
 
 ## Connect outside services
 
 Copy `.env.email.example` to `.env` next to `manage.py`, fill in what you use and restart. Never share or commit `.env`.
 
-**Email (SMTP).** Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL`. `SCHOOL_OFFICE_EMAIL` also receives an alert for each submission. Until this is set, emails wait under **Office > Email queue** as not sent, and the public receipt says so. "Sent" means the mail server accepted the message. Password reset by email also needs this.
+**Email.** Resend, Brevo and SMTP are supported. Follow `EMAIL-SETUP.md`, then send a test from **Office > Email delivery**. Until this is set up, nothing is sent, the log says so, and the office approves parent registrations by hand.
 
 **AI assistant.** Set `ANTHROPIC_API_KEY` to a key from the Claude Console (https://platform.claude.com). Usage is billed to that account. `CHATBOT_DAILY_LIMIT` caps paid requests per day, and `CHATBOT_MODEL` chooses the model. Without a key, or if the service fails, the assistant answers from **FAQs and chatbot**. It only ever receives published website information, never student or application records. The site calls the API over plain HTTPS because Windows Smart App Control can block a compiled file in the official Python SDK.
 
@@ -69,7 +71,7 @@ Copy `.env.email.example` to `.env` next to `manage.py`, fill in what you use an
 
 These commands are for the local SQLite database. Backup is safe while the site runs. Stop the site before restoring. Restore saves the current data first. Backups contain private records, so store copies somewhere safe away from this PC.
 
-`manage.py prune_history` deletes visitor and sign-in history (including sign-in addresses) older than 400 days and chats older than 180 days. Run it monthly.
+`manage.py prune_history` deletes one-time codes after a day, the email log, and visitor and sign-in history (including sign-in addresses) older than 400 days and chats older than 180 days. Run it monthly.
 
 ## Put it online
 

@@ -83,7 +83,10 @@ class FamilyTests(PortalCase):
                 "password1": "a-long-test-pass-91", "password2": "a-long-test-pass-91"}
         page = self.client.get(reverse("records:register"))
         fields = {name: data.get(name, "Test") for name in page.context["form"].fields}
-        self.client.post(reverse("records:register"), fields)
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend"):
+            self.client.post(reverse("records:register"), fields)
+        User.objects.filter(username="newparent").update(is_active=True)
+        self.client.force_login(User.objects.get(username="newparent"))
         self.assertTrue(Guardian.objects.filter(user__email="child@example.test").exists())
         self.assertContains(self.client.get("/portal/"), "not linked yet")
         self.assertEqual(self.client.get(reverse("records:student", args=[self.student.pk])).status_code, 404)
@@ -180,7 +183,7 @@ class AccountTests(PortalCase):
     def test_forgot_password(self):
         User.objects.filter(pk=self.parent.pk).update(email="parent@example.test", password="pbkdf2_sha256$1$a$b")
         with override_settings(EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend"):
-            self.assertContains(self.client.get(reverse("records:forgot")), "not available")
+            self.assertContains(self.client.get(reverse("records:forgot")), "Email is not set up")
         with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
             known = self.client.post(reverse("records:forgot"), {"email": "parent@example.test"})
             unknown = self.client.post(reverse("records:forgot"), {"email": "nobody@example.test"})

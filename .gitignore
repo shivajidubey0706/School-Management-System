@@ -13,6 +13,8 @@ demo-access.txt
 
 # Local records: database, resumes, documents, uploads, backups, cache
 data/
+demo-data*/
+DEMO-LOGINS.txt
 media/
 private-media/
 public-media/

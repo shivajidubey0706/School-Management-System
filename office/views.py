@@ -4,6 +4,7 @@ from functools import wraps
 from pathlib import Path
 
 from django import forms as django_forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import redirect_to_login
@@ -21,18 +22,20 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from config.storage import send_private
-from intake.models import Application, Attachment, TeacherApplication
-from intake.notifications import deliver, email_configured
+from intake.models import Application, Attachment, Confirmation, TeacherApplication
+from intake.notifications import Status, deliver, email_configured, email_state, email_usable, queue_email, wake
 from intake.workflow import add_event, admit, change_status
 from publicsite.models import SchoolProfile
 from records import pdfs
-from records.models import Classroom, Document, Exam, Fee, FeeStructure, Notice, Payment, Student
+from records import accounts
+from records.models import Classroom, Document, Exam, ExamPaper, Fee, FeeStructure, Notice, Payment, Result, Student
 from records.views import build_report_card
-from . import reports, stats
-from .forms import AdmitForm, ChargeForm, DecisionForm, RemarksForm
+from . import reminders, reports, stats
+from .demo import is_demo_school
+from .forms import AdmitForm, ChargeForm, DecisionForm, RemarksForm, TestEmailForm
 from .models import AuditLog
 from .roles import is_principal
-from .notify import audience_users, notify, notify_family
+from .notify import audience_users, family_rows, notify, notify_family, portal_page, send_rows
 from .registry import BY_SLUG, visible_menu
 from .signals import write
 
@@ -223,7 +226,7 @@ def export(request, slug, kind):
 
 def csv_file(name, headers, rows):
     response = HttpResponse("\ufeff", content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="{name}-{timezone.localdate()}.csv"'
+    response["Content-Disposition"] = f'attachment; filename="{"DEMO-DATA-" if is_demo_school() else ""}{name}-{timezone.localdate()}.csv"'
     writer = csv.writer(response)
     writer.writerow(headers)
     writer.writerows([safe_cell(cell) for cell in row] for row in rows)
@@ -243,7 +246,7 @@ def details_of(module, item):
         rows += [("Name", item.user.get_full_name()), ("Username", item.user.username), ("Email", item.user.email),
                  ("Portal access", "Allowed" if item.user.is_active else "Blocked")]
     for field in item._meta.concrete_fields:
-        if field.primary_key or isinstance(field, models.BinaryField) or field.name in ("password", "user", "is_demo", "applicant_message", "remarks" if module.slug in ("admissions", "recruitment") else ""):
+        if field.primary_key or isinstance(field, models.BinaryField) or field.name in ("password", "user", "is_demo", "content", "subject_key", "next_try", "applicant_message", "remarks" if module.slug in ("admissions", "recruitment") else ""):
             continue
         value = getattr(item, field.name)
         label = sentence(field.verbose_name)
@@ -315,8 +318,14 @@ def next_admission_number():
 
 
 def polish(form):
-    """Use native date and time pickers and mark long text areas."""
+    """Use native date and time pickers, mark long text areas and load long lists in one query."""
     for field in form.fields.values():
+        if isinstance(field, django_forms.ModelChoiceField) and not isinstance(field, django_forms.ModelMultipleChoiceField):
+            if field.queryset.model is Student:
+                field.queryset = field.queryset.select_related("user", "classroom").order_by("user__first_name", "user__last_name", "pk")
+                field.label_from_instance = lambda s: f"{s}, {s.classroom} ({s.admission_number})"
+            elif field.queryset.model is ExamPaper:
+                field.queryset = field.queryset.select_related("exam", "classroom", "subject")
         if isinstance(field, django_forms.DateTimeField):
             field.widget = django_forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
         elif isinstance(field, django_forms.DateField):
@@ -331,6 +340,10 @@ def polish(form):
             field.widget.attrs["size"] = 7
             field.help_text = (field.help_text + " Hold Ctrl to choose more than one.").strip()
     return form
+
+
+def family_list(students):
+    return students.select_related("user").prefetch_related("guardians")
 
 
 def after_save(request, module, item, created):
@@ -351,8 +364,10 @@ def after_save(request, module, item, created):
         item.save(update_fields=["recorded_by"])
         notify_family(item.fee.student, "Payment recorded", f"Rs. {item.amount} for {item.fee.description}", reverse("records:student_section", args=[item.fee.student_id, "fees"]), "fees")
     elif module.slug == "exams" and item.published and "published" in request.changed_fields:
-        for student in Student.objects.filter(result__paper__exam=item).distinct():
-            notify_family(student, "Results published", item.name, reverse("records:student_section", args=[student.pk, "results"]), "results")
+        students = family_list(Student.objects.filter(pk__in=Result.objects.filter(paper__exam=item).order_by().values("student")))
+        rows = [row for student in students for row in family_rows(student, "Results published", f"The results of {student} for {item.name} are ready.", portal_page(student, "results"))]
+        send_rows(rows, "results")
+        messages.info(request, f"Results published. {len(rows)} portal notifications sent.")
 
 
 @office
@@ -492,8 +507,15 @@ def password_link(request, module, item):
     if not account.is_active:
         messages.error(request, "Portal access is blocked for this account. Allow access first.")
         return None
+    if request.POST.get("send") and not account.email:
+        messages.error(request, "This account has no email address. Add one first, or share a private link.")
+        return None
     link = request.build_absolute_uri(reverse("records:set_password", args=[urlsafe_base64_encode(force_bytes(account.pk)), default_token_generator.make_token(account)]))
-    write("action", account, label=f"Password link created for {account.username}")
+    write("action", account, label=f"Password link {'emailed to' if request.POST.get('send') else 'created for'} {account.username}")
+    if request.POST.get("send"):
+        sent = accounts.send_invitation(account, link)
+        (messages.success if sent.status in (Status.ACCEPTED, Status.LOCAL) else messages.error)(request, f"Password link for {account.email}: {sent.get_status_display().lower()}. {sent.error}")
+        return None
     return page(request, "office/password_link.html", module, title="Password link", link=link, account=account, item=item)
 
 
@@ -507,24 +529,28 @@ def charge_class(request, module, item):
     students = Student.objects.filter(status=Student.Status.ACTIVE)
     if item.grade_id:
         students = students.filter(classroom__grade=item.grade_id)
-    created = 0
+    created, rows = 0, []
     with transaction.atomic():
-        for student in students:
+        for student in family_list(students):
             fee, new = Fee.objects.get_or_create(student=student, structure=item, due_date=form.cleaned_data["due_date"],
                                                  defaults={"description": form.cleaned_data["label"], "amount": item.amount})
             if new:
                 created += 1
-                notify_family(student, "New fee added", f"{fee.description}: Rs. {fee.amount}, due {fee.due_date:%d %b %Y}", reverse("records:student_section", args=[student.pk, "fees"]), "fees")
+                rows += family_rows(student, "New fee added", f"{fee.description} for {student}: Rs. {fee.amount}, due {fee.due_date:%d %b %Y}.", portal_page(student, "fees"))
+        send_rows(rows, "fees")
     messages.success(request, f"{created} fees created. {students.count() - created} students already had this charge for that date.")
 
 
 def retry_email(request, module, item):
-    if not email_configured():
-        messages.error(request, "Email is not configured. Add the SMTP settings to .env and restart the server.")
+    if not email_usable():
+        messages.error(request, "Email is not set up. Open Email delivery to see which settings are missing.")
+    elif item.secret:
+        messages.error(request, "This email held a code or private link, which is never stored. The person can ask for a new one.")
     elif deliver(item.pk):
-        messages.success(request, "The mail server accepted the email.")
+        messages.success(request, "The email provider accepted the email.")
     else:
-        messages.error(request, "The email was not sent. It may already have been sent, or the mail server refused it.")
+        item.refresh_from_db()
+        messages.warning(request, f"{item.get_status_display()}. {item.error}")
 
 
 def toggle_resolved(request, module, item):
@@ -568,7 +594,7 @@ def dashboard(request):
     data = stats.dashboard(request.user)
     recent = AuditLog.objects.select_related("actor")[:12] if request.user.has_perm("office.view_auditlog") else []
     return page(request, "office/dashboard.html", title="Overview", active="dashboard", recent=recent, principal=is_principal(request.user), lead=reports.leadership(request.user),
-                usage=stats.usage_tiles() if request.user.is_superuser else None, email_ready=email_configured(), attention=stats.attention(request.user),
+                usage=stats.usage_tiles() if request.user.is_superuser else None, email_state=email_state(), attention=stats.attention(request.user),
                 shortcuts=[s for s in stats.SHORTCUTS if BY_SLUG[s[1]].allows(request.user, "add")], **data)
 
 
@@ -607,6 +633,58 @@ def report(request, name, kind=""):
         return pdfs.list_report(heading, columns, rows) if kind == "pdf" else csv_file(f"report-{name}", columns, rows)
     return page(request, "office/report.html", title=item.title, active="reports", report=item, columns=columns, rows=rows, charts=[graph] if graph and graph["labels"] else [],
                 start=start, end=end, room=room, exam=exam, exams=exams, rooms=Classroom.objects.all() if item.by_section else [], query=request.GET.urlencode())
+
+
+# ---- Email and reminders --------------------------------------------------
+
+@office
+def email_delivery(request):
+    """What is set up, what the provider accepted, and a real test."""
+    if not request.user.has_perm("intake.view_confirmation"):
+        raise PermissionDenied
+    if request.method == "POST":
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        if "retry" in request.POST:
+            count = Confirmation.objects.filter(status=Status.FAILED, secret=False).update(status=Status.WAITING, attempts=0, next_try=None) if email_usable() else 0
+            wake()
+            messages.info(request, f"{count} failed emails are being tried again.")
+            return redirect("office:email")
+        form = TestEmailForm(request.POST)
+        if form.is_valid():
+            item = queue_email(form.cleaned_data["address"], "Test email from the school website", Confirmation.Kind.TEST, heading="Email is working",
+                               lines=["An administrator sent this test from the school website. If you can read it, school emails reach this inbox."])
+            if item.status == Status.WAITING:
+                deliver(item.pk)
+                item.refresh_from_db()
+            (messages.success if item.status == Status.ACCEPTED else messages.warning)(request, f"Test email: {item.get_status_display().lower()}. {item.error}")
+            return redirect("office:email")
+    else:
+        form = TestEmailForm(initial={"address": request.user.email})
+    counts = {row["status"]: row["n"] for row in Confirmation.objects.order_by().values("status").annotate(n=models.Count("pk"))}
+    return page(request, "office/email.html", title="Email delivery", active="email", form=form, state=email_state(), provider=settings.EMAIL_PROVIDER, missing=settings.EMAIL_MISSING,
+                sender=settings.DEFAULT_FROM_EMAIL, demo_to=settings.DEMO_EMAIL_TO, site_url=settings.SITE_URL, failed=counts.get(Status.FAILED, 0),
+                counts=[(value, label, counts.get(value, 0)) for value, label in Status.choices if value != Status.SENDING],
+                latest=Confirmation.objects.order_by("-created", "-pk")[:8])
+
+
+@office
+def fee_reminders(request):
+    if not request.user.has_perm("records.change_fee"):
+        raise PermissionDenied
+    rows = reminders.families_owing()
+    if request.method == "POST":
+        sent = reminders.send(rows)
+        write_note(request, f"Fee reminders sent for {sent} students")
+        messages.success(request, f"Reminders sent for {sent} students in the portal{' and by email' if email_configured() else '. Email is not set up, so no emails were sent'}.") if sent else messages.info(
+            request, "Nobody was reminded. Every family was already reminded in the last 7 days.")
+        return redirect("office:fee_reminders")
+    return page(request, "office/fee_reminders.html", title="Fee reminders", active="reminders", rows=Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page")), total=sum(row["owing"] for row in rows),
+                ready=sum(not row["recent"] for row in rows), ahead=reminders.AHEAD.days, pause=reminders.PAUSE.days, state=email_state())
+
+
+def write_note(request, label):
+    AuditLog.objects.create(actor=request.user, action="action", model="Fees", label=label)
 
 
 @office

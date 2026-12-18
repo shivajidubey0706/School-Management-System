@@ -87,6 +87,7 @@ def stamp(rows_and_dates):
 
 class Command(BaseCommand):
     help = "Create fictional school records for the local demo. Finished stages are skipped."
+    classes = CLASSES
     stages = ["cohort", "accounts", "principal", "website", "showcase", "people", "academics", "finance", "requests"]
 
     def handle(self, *args, **kwargs):
@@ -212,7 +213,7 @@ class Command(BaseCommand):
         if not FAQ.objects.exists():
             for i, (question, answer, keywords) in enumerate(FAQS, 1):
                 FAQ.objects.create(question=question, answer=answer, keywords=keywords, order=i)
-        for i, (name, text) in enumerate(CLASSES, 1):
+        for i, (name, text) in enumerate(self.classes, 1):
             Grade.objects.get_or_create(name=name, defaults={"order": i, "description": text + "\n\nSample description. Confirm open classes with the office.", "show_on_website": True})
         for title, text in [
                 ("Science laboratory", "A space for guided experiments and careful observation."), ("Library", "Story books, reference books and a quiet place to read."),

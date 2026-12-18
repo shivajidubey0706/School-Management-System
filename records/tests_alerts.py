@@ -204,5 +204,6 @@ class FamilyPrivacyTests(PortalCase):
         data = {"full_name": "New Parent", "email": "n@example.test", "phone": "9999999999", "username": "newparent",
                 "password1": "a-long-test-pass-91", "password2": "a-long-test-pass-91"}
         self.assertContains(self.client.post(reverse("records:register"), data), "tick this box to continue")
-        self.client.post(reverse("records:register"), {**data, "privacy_consent": "on"})
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend"):
+            self.client.post(reverse("records:register"), {**data, "privacy_consent": "on"})
         self.assertIsNotNone(Guardian.objects.get(user__username="newparent").consent_at)
