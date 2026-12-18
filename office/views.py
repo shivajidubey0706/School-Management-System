@@ -24,12 +24,14 @@ from config.storage import send_private
 from intake.models import Application, Attachment, TeacherApplication
 from intake.notifications import deliver, email_configured
 from intake.workflow import add_event, admit, change_status
+from publicsite.models import SchoolProfile
 from records import pdfs
-from records.models import Fee, FeeStructure, Notice, Payment, Student
+from records.models import Classroom, Document, Exam, Fee, FeeStructure, Notice, Payment, Student
 from records.views import build_report_card
-from . import stats
+from . import reports, stats
 from .forms import AdmitForm, ChargeForm, DecisionForm, RemarksForm
 from .models import AuditLog
+from .roles import is_principal
 from .notify import audience_users, notify, notify_family
 from .registry import BY_SLUG, visible_menu
 from .signals import write
@@ -66,7 +68,7 @@ def get_module(request, slug, action="view"):
 
 
 def page(request, template, module=None, **context):
-    return render(request, template, {"menu": visible_menu(request.user), "module": module, **context})
+    return render(request, template, {"menu": visible_menu(request.user), "module": module, "report_menu": reports.allowed_reports(request.user), **context})
 
 
 def value_of(item, accessor):
@@ -216,10 +218,12 @@ def export(request, slug, kind):
     headers = [column[0] for column in module.columns]
     rows = [[plain(value_of(item, column[1])) for column in module.columns] for item in filtered_rows(module, request.GET)[:EXPORT_LIMIT]]
     AuditLog.objects.create(actor=request.user, action="action", model=module.title, label=f"Exported {len(rows)} rows as {kind.upper()}")
-    if kind == "pdf":
-        return pdfs.list_report(module.title, headers, rows)
+    return pdfs.list_report(module.title, headers, rows) if kind == "pdf" else csv_file(slug, headers, rows)
+
+
+def csv_file(name, headers, rows):
     response = HttpResponse("\ufeff", content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="{slug}-{timezone.localdate()}.csv"'
+    response["Content-Disposition"] = f'attachment; filename="{name}-{timezone.localdate()}.csv"'
     writer = csv.writer(response)
     writer.writerow(headers)
     writer.writerows([safe_cell(cell) for cell in row] for row in rows)
@@ -295,17 +299,19 @@ def detail(request, slug, pk):
         papers = item.papers.select_related("classroom", "subject").annotate(entered=models.Count("results", distinct=True),
             strength=models.Count("classroom__students", filter=Q(classroom__students__status="active"), distinct=True))
         context["papers"] = papers
+    elif slug == "student-documents":
+        files.append({"label": "document", "url": reverse("office:document", args=[item.pk])})
     elif slug == "chat-history":
         context["chat"] = item.messages.all()
     return page(request, "office/detail.html", module, **context)
 
 
 def next_admission_number():
-    year = timezone.localdate().year
-    number = Student.objects.filter(admission_number__startswith=f"SPS-{year}-").count() + 1
-    while Student.objects.filter(admission_number=f"SPS-{year}-{number:04d}").exists():
+    start = f"{SchoolProfile.load().number_prefix}-{timezone.localdate().year}-"
+    number = Student.objects.filter(admission_number__startswith=start).count() + 1
+    while Student.objects.filter(admission_number=f"{start}{number:04d}").exists():
         number += 1
-    return f"SPS-{year}-{number:04d}"
+    return f"{start}{number:04d}"
 
 
 def polish(form):
@@ -329,18 +335,24 @@ def polish(form):
 
 def after_save(request, module, item, created):
     """Side effects that belong to the office workflow rather than to the model."""
-    if module.slug == "announcements" and item.important and item.published <= timezone.now() and not request.POST.get("_quiet"):
-        if created or "important" in request.changed_fields:
-            notify(audience_users(item), item.title, item.body[:200], reverse("records:notices"))
+    if module.slug == "announcements" and item.important and (created or "important" in request.changed_fields):
+        if item.published <= timezone.now():
+            people = audience_users(item)
+            notify(people, item.title, item.body[:200], reverse("records:notices"), "notice")
+            messages.info(request, f"Portal notification sent to {people.count()} people.")
+        else:
+            messages.warning(request, "This announcement will appear at its publish time, but no notification is sent for scheduled announcements.")
+    elif module.slug == "student-documents" and created:
+        notify_family(item.student, "New document", item.title, reverse("records:student_section", args=[item.student_id, "documents"]))
     elif module.slug == "fees" and created:
-        notify_family(item.student, "New fee added", f"{item.description}: Rs. {item.amount}, due {item.due_date:%d %b %Y}", reverse("records:student_section", args=[item.student_id, "fees"]))
+        notify_family(item.student, "New fee added", f"{item.description}: Rs. {item.amount}, due {item.due_date:%d %b %Y}", reverse("records:student_section", args=[item.student_id, "fees"]), "fees")
     elif module.slug == "payments" and created:
         item.recorded_by = request.user
         item.save(update_fields=["recorded_by"])
-        notify_family(item.fee.student, "Payment recorded", f"Rs. {item.amount} for {item.fee.description}", reverse("records:student_section", args=[item.fee.student_id, "fees"]))
+        notify_family(item.fee.student, "Payment recorded", f"Rs. {item.amount} for {item.fee.description}", reverse("records:student_section", args=[item.fee.student_id, "fees"]), "fees")
     elif module.slug == "exams" and item.published and "published" in request.changed_fields:
         for student in Student.objects.filter(result__paper__exam=item).distinct():
-            notify_family(student, "Results published", item.name, reverse("records:student_section", args=[student.pk, "results"]))
+            notify_family(student, "Results published", item.name, reverse("records:student_section", args=[student.pk, "results"]), "results")
 
 
 @office
@@ -502,7 +514,7 @@ def charge_class(request, module, item):
                                                  defaults={"description": form.cleaned_data["label"], "amount": item.amount})
             if new:
                 created += 1
-                notify_family(student, "New fee added", f"{fee.description}: Rs. {fee.amount}, due {fee.due_date:%d %b %Y}", reverse("records:student_section", args=[student.pk, "fees"]))
+                notify_family(student, "New fee added", f"{fee.description}: Rs. {fee.amount}, due {fee.due_date:%d %b %Y}", reverse("records:student_section", args=[student.pk, "fees"]), "fees")
     messages.success(request, f"{created} fees created. {students.count() - created} students already had this charge for that date.")
 
 
@@ -534,6 +546,16 @@ def print_receipt(request, pk):
 
 
 @office
+def print_document(request, pk):
+    get_module(request, "student-documents")
+    item = get_object_or_404(Document, pk=pk)
+    response = HttpResponse(bytes(item.pdf), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="school-document-{item.pk}.pdf"'
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@office
 def print_report(request, pk):
     module = get_module(request, "results")
     return build_report_card(find(module, pk))
@@ -544,10 +566,47 @@ def print_report(request, pk):
 @office
 def dashboard(request):
     data = stats.dashboard(request.user)
-    recent = AuditLog.objects.select_related("actor")[:12] if request.user.is_superuser else []
-    return page(request, "office/dashboard.html", title="Overview", active="dashboard", recent=recent,
+    recent = AuditLog.objects.select_related("actor")[:12] if request.user.has_perm("office.view_auditlog") else []
+    return page(request, "office/dashboard.html", title="Overview", active="dashboard", recent=recent, principal=is_principal(request.user), lead=reports.leadership(request.user),
                 usage=stats.usage_tiles() if request.user.is_superuser else None, email_ready=email_configured(), attention=stats.attention(request.user),
                 shortcuts=[s for s in stats.SHORTCUTS if BY_SLUG[s[1]].allows(request.user, "add")], **data)
+
+
+# ---- Reports --------------------------------------------------------------
+
+@office
+def report_list(request):
+    allowed = reports.allowed_reports(request.user)
+    if not allowed:
+        raise PermissionDenied
+    return page(request, "office/reports.html", title="Reports", active="reports", reports=allowed)
+
+
+@office
+def report(request, name, kind=""):
+    item = reports.REPORTS.get(name)
+    if not item or kind not in ("", "csv", "pdf"):
+        raise Http404
+    if not item.allows(request.user):
+        raise PermissionDenied
+    start, end = parse_day(request.GET.get("from")) or reports.default_start(item.span), parse_day(request.GET.get("to")) or timezone.localdate()
+    if start > end:
+        messages.error(request, "The start date is after the end date, so the dates have been swapped.")
+        start, end = end, start
+    pick = lambda rows, value: rows.filter(pk=value).first() if value.isdecimal() and len(value) < 12 else None
+    room = pick(Classroom.objects.all(), request.GET.get("section", "")) if item.by_section else None
+    exams = Exam.objects.all() if item.by_exam else Exam.objects.none()
+    exam = pick(exams, request.GET.get("exam", "")) or exams.filter(papers__results__isnull=False).first() or exams.first()
+    columns, rows, graph = item.build(start, end, room, exam)
+    rows = [[str(cell) for cell in row] for row in rows]
+    heading = f"{item.title}: {exam}" if item.by_exam and exam else f"{item.title}, {start:%d %b %Y} to {end:%d %b %Y}"
+    if room:
+        heading += f", {room}"
+    if kind:
+        AuditLog.objects.create(actor=request.user, action="action", model="Report", label=f"Exported {heading} as {kind.upper()}"[:200])
+        return pdfs.list_report(heading, columns, rows) if kind == "pdf" else csv_file(f"report-{name}", columns, rows)
+    return page(request, "office/report.html", title=item.title, active="reports", report=item, columns=columns, rows=rows, charts=[graph] if graph and graph["labels"] else [],
+                start=start, end=end, room=room, exam=exam, exams=exams, rooms=Classroom.objects.all() if item.by_section else [], query=request.GET.urlencode())
 
 
 @office

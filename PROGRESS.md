@@ -10,6 +10,9 @@ Done means built, connected to the database and tested locally. See `TESTING.md`
 - [x] Office dashboard with database totals and charts
 - [x] Management modules with search, filters, sorting, pages, CSV and PDF export
 - [x] Roles and permissions, audit log, notifications
+- [x] Principal role, principal's dashboard, six reports with CSV and PDF export
+- [x] Absence and homework notifications in the portal, with history and read or unread status
+- [x] Privacy policy, dated consent on public forms and for parents
 - [x] Student, parent and teacher portals
 - [x] Teaching applications with resume, tracking and office workflow
 - [x] Admissions with documents, tracking, corrections and conversion to student
@@ -22,6 +25,7 @@ Done means built, connected to the database and tested locally. See `TESTING.md`
 Built, waiting for the school's own accounts:
 
 - [ ] Email delivery: SMTP settings
+- [ ] SMS and WhatsApp: nothing is built, because this needs a paid provider
 - [ ] AI answers: `ANTHROPIC_API_KEY` (saved FAQs answer until then)
 - [ ] Online payments: Razorpay keys
 - [ ] Public hosting: server and domain
@@ -29,4 +33,4 @@ Built, waiting for the school's own accounts:
 Waiting for the school's approval or content:
 
 - [ ] Real address, phone, vision, principal's message, fees, dates and photographs
-- [ ] Privacy and terms wording
+- [ ] Privacy and terms wording, privacy contact, retention periods

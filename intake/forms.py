@@ -20,6 +20,21 @@ def check_phone(value):
     return value
 
 
+class ConsentMixin:
+    """Requires agreement to the privacy policy on a new record, and saves when it was given."""
+    CONSENT = "I have read the privacy policy and agree to the school using these details to handle my request."
+
+    def add_consent(self):
+        if not self.instance.pk:
+            self.fields["privacy_consent"] = forms.BooleanField(label=self.CONSENT, help_text='Read the <a href="/privacy/" target="_blank">privacy policy</a>. Opens in a new tab.',
+                error_messages={"required": "Please read the privacy policy and tick this box to continue."})
+
+    def save(self, commit=True):
+        if not self.instance.pk:
+            self.instance.consent_at = timezone.now()
+        return super().save(commit)
+
+
 def read_supporting_file(value):
     """Return (bytes, mime). Images are re-encoded, PDFs are checked and kept as they are."""
     if value.size > PDF_LIMIT:
@@ -75,7 +90,9 @@ class DocumentsMixin:
             Attachment.objects.create(application=application, kind=kind, data=content, mime=mime)
 
 
-class ApplicationForm(DocumentsMixin, forms.ModelForm):
+class ApplicationForm(ConsentMixin, DocumentsMixin, forms.ModelForm):
+    CONSENT = ("I am this child's parent or legal guardian. I have read the privacy policy and agree to the school using these details and documents to handle the application.")
+
     class Meta:
         model = Application
         fields = ["grade", "student_name", "date_of_birth", "gender", "previous_school", "guardian", "father_name",
@@ -98,6 +115,7 @@ class ApplicationForm(DocumentsMixin, forms.ModelForm):
             self.fields["grade"] = forms.ChoiceField(label="Class applying for",
                 choices=[("", "Choose a class")] + [(name, name) for name in grades])
         self.add_document_fields()
+        self.add_consent()
 
     def clean_date_of_birth(self):
         value = self.cleaned_data["date_of_birth"]
@@ -119,7 +137,13 @@ class ApplicationForm(DocumentsMixin, forms.ModelForm):
         return data
 
 
-class EnquiryForm(forms.ModelForm):
+class EnquiryForm(ConsentMixin, forms.ModelForm):
+    CONSENT = "I agree to the school using these details to reply to me."
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.add_consent()
+
     class Meta:
         model = Enquiry
         fields = ["name", "email", "phone", "message"]
@@ -139,7 +163,9 @@ class TrackForm(forms.Form):
         return self.cleaned_data["reference"].strip().upper()
 
 
-class TeacherApplicationForm(forms.ModelForm):
+class TeacherApplicationForm(ConsentMixin, forms.ModelForm):
+    CONSENT = "I have read the privacy policy and agree to the school using these details and files to consider my application."
+
     class Meta:
         model = TeacherApplication
         fields = ["name", "email", "phone", "address", "date_of_birth", "gender", "qualification", "specialization",
@@ -158,6 +184,7 @@ class TeacherApplicationForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for name in ("phone", "address", "date_of_birth", "specialization", "classes", "statement", "resume"):
             self.fields[name].required = True
+        self.add_consent()
 
     def clean_phone(self):
         return check_phone(self.cleaned_data["phone"])

@@ -10,6 +10,7 @@ from intake.workflow import create_account, new_username
 from publicsite.models import Article, GalleryPhoto
 from records.models import (Assignment, Classroom, Fee, Grade, Guardian, Payment, Result, Student, Teacher,
                             TeachingAssignment, Timetable)
+from .roles import OVERSIGHT
 
 User = get_user_model()
 
@@ -319,7 +320,7 @@ class PermissionChoices(forms.ModelMultipleChoiceField):
 
 
 class RoleForm(forms.ModelForm):
-    """Account, role and audit permissions are left out, so a role can never grant itself more access."""
+    """Account and role permissions are left out, so a role can never grant itself more access."""
     permissions = PermissionChoices(required=False, widget=forms.CheckboxSelectMultiple, queryset=Permission.objects.none())
 
     class Meta:
@@ -328,7 +329,8 @@ class RoleForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["permissions"].queryset = Permission.objects.filter(content_type__app_label__in=ASSIGNABLE_APPS).order_by(
+        self.fields["permissions"].queryset = Permission.objects.filter(
+            Q(content_type__app_label__in=ASSIGNABLE_APPS) | Q(content_type__app_label="office", codename__in=OVERSIGHT)).order_by(
             "content_type__app_label", "content_type__model", "codename")
 
 

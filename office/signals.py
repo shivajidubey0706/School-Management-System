@@ -9,6 +9,7 @@ from django.dispatch import receiver
 
 from .middleware import acting_user
 from .models import AuditLog, LoginEvent
+from .roles import is_principal
 
 audit_paused = ContextVar("audit_paused", default=False)  # set while demo data is inserted in bulk
 AUDITED_APPS = {"records", "intake", "publicsite"}
@@ -33,6 +34,8 @@ def write(action, instance, label=None, fields=""):
 def role_of(user):
     if user.is_superuser:
         return "Administrator"
+    if is_principal(user):
+        return "Principal"
     if user.is_staff:
         return "Office staff"
     if hasattr(user, "school_teacher"):

@@ -75,5 +75,5 @@ def confirm(entity):
                                                mode=Payment.Mode.GATEWAY, recorded_by=order.created_by)
         order.status = GatewayOrder.Status.PAID
         order.save()
-        notify_family(fee.student, 'Payment confirmed', f'Rs. {amount} for {fee.description}', f'/portal/student/{fee.student_id}/fees/')
+        notify_family(fee.student, 'Payment confirmed', f'Rs. {amount} for {fee.description}', f'/portal/student/{fee.student_id}/fees/', 'fees')
         return order.payment

@@ -131,6 +131,7 @@ class Guardian(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     occupation = models.CharField(max_length=120, blank=True)
     address = models.CharField(max_length=500, blank=True)
+    consent_at = models.DateTimeField('privacy consent given', null=True, blank=True, editable=False)
     is_demo = models.BooleanField(default=False, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -371,7 +372,7 @@ class Notice(models.Model):
     title = models.CharField(max_length=180)
     body = models.TextField(max_length=6000)
     audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.EVERYONE)
-    important = models.BooleanField(default=False, help_text='Also sends a portal notification to the audience.')
+    important = models.BooleanField(default=False, help_text='Also sends a portal notification to the audience, unless it is scheduled for later.')
     published = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -478,7 +479,8 @@ class Fee(models.Model):
 
 
 def receipt_number():
-    return f'SPS-{timezone.localdate():%Y%m}-{secrets.token_hex(4).upper()}'
+    from publicsite.models import SchoolProfile
+    return f'{SchoolProfile.load().number_prefix}-{timezone.localdate():%Y%m}-{secrets.token_hex(4).upper()}'
 
 
 class Payment(models.Model):

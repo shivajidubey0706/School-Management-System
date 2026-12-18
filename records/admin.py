@@ -1,29 +1,7 @@
-from django import forms
 from django.contrib import admin
+
 from . import models
-
-
-class DocumentForm(forms.ModelForm):
-    upload = forms.FileField(required=False, help_text='PDF only, up to 5 MB.')
-    class Meta:
-        model = models.Document
-        fields = ['student', 'title']
-
-    def clean_upload(self):
-        file = self.cleaned_data.get('upload')
-        if not file and not self.instance.pk:
-            raise forms.ValidationError('Choose a PDF.')
-        if file and (file.size > 5*1024*1024 or file.read(5) != b'%PDF-'):
-            raise forms.ValidationError('Choose a PDF of up to 5 MB.')
-        if file:
-            file.seek(0)
-        return file
-
-    def save(self, commit=True):
-        file = self.cleaned_data.get('upload')
-        if file:
-            self.instance.pdf = file.read()
-        return super().save(commit=commit)
+from .forms import DocumentForm
 
 
 @admin.register(models.Document)

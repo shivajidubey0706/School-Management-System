@@ -27,7 +27,7 @@ py -m venv .venv
 .\.venv\Scripts\python manage.py runserver
 ```
 
-All records live in `data/`: the SQLite database, uploads, private files and backups. Restarting never resets them.
+All records live in `data/`: the SQLite database, uploads, private files and backups. Restarting never resets them. `Start-School.cmd` saves a backup before any update that changes the database.
 
 ## Your own administrator
 
@@ -43,7 +43,9 @@ If you start with the root `.venv`, use `..\..\.venv\Scripts\python` in these co
 2. **Homepage slides**, **News**, **Facilities**, **Student life**, **Faculty**, **Events**, **Gallery**: each part of the website has its own page in the office. A published homepage slide replaces the built-in hero photographs.
 3. **Classes**, **Sections**, **Subjects**: add the real ones. Classes ticked "Show on website" appear in the admission form.
 4. **Teachers**, **Students**, **Parents**: add people. Accounts start without a password. Press **Create password link** on the person's page and share the link privately. It works once and expires in 3 days.
-5. **Roles and permissions**: starter roles exist for admissions, accounts, academics and website editing. Give each office account only the roles it needs.
+5. **Roles and permissions**: starter roles exist for the principal, admissions, accounts, academics and website editing. Give each office account only the roles it needs.
+   - **Principal**: in **Users**, create the account, tick **School office access** and choose the role **Principal**. Leave **Full administrator** unticked. The principal manages students, teachers, parents, classes, fees, attendance, examinations and the website, and sees reports and the audit log. Accounts, roles, and deleting people or payments stay with the administrator.
+   - **School profile > Privacy policy**: name a privacy contact, enter how long records are kept, and fill in the approval date after the school has approved the policy.
 6. Remove the demo: run `manage.py backup_school`, then `manage.py remove_demo_data` to preview and `manage.py remove_demo_data --yes` to delete.
 
 **Who can do what in the portal.** A class teacher of a section takes attendance and manages every subject there. A subject teacher sees only the subjects given under **Subject allocations**. Parents can register themselves, but see no student until the office links one. Examination marks appear to families only when the office ticks "Results published", and teachers cannot change them after that.
@@ -67,7 +69,7 @@ Copy `.env.email.example` to `.env` next to `manage.py`, fill in what you use an
 
 These commands are for the local SQLite database. Backup is safe while the site runs. Stop the site before restoring. Restore saves the current data first. Backups contain private records, so store copies somewhere safe away from this PC.
 
-`manage.py prune_history` deletes visitor and sign-in history older than 400 days and chats older than 180 days. Run it monthly.
+`manage.py prune_history` deletes visitor and sign-in history (including sign-in addresses) older than 400 days and chats older than 180 days. Run it monthly.
 
 ## Put it online
 

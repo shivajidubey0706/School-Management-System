@@ -4,6 +4,7 @@ from xml.sax.saxutils import escape
 
 from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.text import slugify
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
@@ -106,4 +107,4 @@ def receipt(payment):
 def list_report(title, headers, rows):
     width = (landscape(A4)[0] - 32 * mm) / max(len(headers), 1)
     return respond([text(title, HEAD), text(f'{len(rows)} records'), Spacer(1, 8), table([headers] + rows, [width] * len(headers))],
-                   f'{title.lower().replace(" ", "-")}.pdf', title, landscape(A4))
+                   f'{slugify(title)}.pdf', title, landscape(A4))

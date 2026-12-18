@@ -1,0 +1,3 @@
+{% extends "office/base.html" %}{% load icons %}
+{% block content %}<div class="title"><div><h1>Reports</h1><p>Choose a report, then set the dates or section. Each one can be downloaded as CSV or PDF.</p></div></div>
+<div class="reportgrid">{% for item in reports %}<a class="reportcard" href="{% url 'office:school_report' item.slug %}">{% icon item.icon %}<span><b>{{ item.title }}</b>{{ item.help }}</span></a>{% endfor %}</div>{% endblock %}

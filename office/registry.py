@@ -9,8 +9,9 @@ from assistant.models import Conversation
 from intake.models import Application, Confirmation, Enquiry, TeacherApplication
 from publicsite.models import FAQ, Article, ContactDetails, Event, GalleryPhoto, SchoolProfile, Testimonial
 from records import models as r
+from records.forms import DocumentForm
 from . import forms as f
-from .models import AuditLog, LoginEvent
+from .models import AuditLog, LoginEvent, Notification
 
 User = get_user_model()
 
@@ -22,7 +23,7 @@ ICONS = {
     "recruitment": "briefcase", "enquiries": "chat", "announcements": "megaphone", "shared-documents": "file", "slides": "image", "news": "globe",
     "events": "calendar", "gallery": "image", "facilities": "building", "student-life": "trophy", "faculty": "users", "content": "layers", "faqs": "help",
     "testimonials": "star", "school-profile": "sliders", "contact-details": "phone", "chat-history": "chat", "emails": "mail", "users": "user",
-    "roles": "shield", "sign-ins": "key", "audit": "history",
+    "roles": "shield", "student-documents": "file", "notifications": "bell", "sign-ins": "key", "audit": "history",
 }
 
 
@@ -148,6 +149,10 @@ MODULES = [
         [("Student", "student", "student__user__first_name"), ("Assessment", "assessment", "assessment"), ("Subject", "subject", "subject__name"), ("Marks", "marks", "marks"), ("Out of", "out_of", "out_of"), ("Grade", "grade")],
         search=person("student__user") + ["student__admission_number", "assessment"], filters=["paper__exam", "student__classroom", "subject"],
         form=f.ResultForm, related=["student__user", "subject"]),
+    Module("student-documents", r.Document, "Student documents", ACADEMIC,
+        [("Title", "title", "title"), ("Student", "student", "student__user__first_name"), ("Admission no.", "student.admission_number", "student__admission_number")],
+        search=["title", "student__admission_number"] + person("student__user"), filters=["student__classroom"], form=DocumentForm, related=["student__user"],
+        queryset=lambda: r.Document.objects.defer("pdf"), noun="student document", help="PDF files for one student, such as a certificate. Only that student and linked parents can open them."),
     Module("timetable", r.Timetable, "Timetable", ACADEMIC,
         [("Section", "classroom", "classroom__name"), ("Day", "get_weekday_display", "weekday"), ("Starts", "starts", "starts"), ("Ends", "ends", "ends"), ("Subject", "subject", "subject__name"),
          ("Teacher", lambda p: (p.teacher.get_full_name() or p.teacher.username) if p.teacher else "", "teacher__first_name")],
@@ -214,11 +219,16 @@ MODULES = [
         [("Name", "name", "name"), ("Relation", "relation", "relation"), ("Sample", "is_sample", "is_sample"), ("Published", "published", "published")], search=["name", "quote"], filters=["published"]),
     Module("school-profile", SchoolProfile, "School profile", WEBSITE, [], single=True, can_add=False, can_delete=False,
         headings={"school_name": "Name and branding", "announcement": "Announcement bar", "tagline": "Homepage and about the school",
-                  "principal_name": "Principal", "school_timings": "Timings and admissions", "show_sample_notice": "Sample content"}),
+                  "principal_name": "Principal", "school_timings": "Timings and admissions", "privacy_officer": "Privacy policy", "show_sample_notice": "Sample content"}),
     Module("contact-details", ContactDetails, "Contact details", WEBSITE, [], single=True, can_add=False, can_delete=False),
     Module("chat-history", Conversation, "Chatbot history", SYSTEM,
         [("Conversation", str), ("Messages", "message_count", "message_count"), ("Last message", "updated", "updated")], search=["messages__text"], date_field="created",
         queryset=lambda: Conversation.objects.annotate(message_count=Count("messages", distinct=True)), can_add=False, can_edit=False),
+    Module("notifications", Notification, "Notification history", SYSTEM,
+        [("Sent to", lambda n: n.recipient.get_full_name() or n.recipient.username, "recipient__first_name"), ("Notification", "title", "title"), ("Type", "get_kind_display", "kind"),
+         ("Read", "read", "read"), ("Read on", "read_at", "read_at"), ("Sent", "created", "created")],
+        search=person("recipient") + ["title", "body"], filters=["kind", "read"], date_field="created", related=["recipient"], can_add=False, can_edit=False, can_delete=False,
+        help="Shown in the portal after sign-in. They are not sent by email, SMS or WhatsApp."),
     Module("emails", Confirmation, "Email queue", SYSTEM,
         [("To", "recipient", "recipient"), ("Subject", "subject", "subject"), ("Sent", "delivered", "delivered"), ("Queued", "created", "created")],
         search=["recipient", "subject"], filters=["delivered"], date_field="created", can_add=False, can_edit=False),
@@ -231,10 +241,10 @@ MODULES = [
         queryset=lambda: Group.objects.annotate(members=Count("user", distinct=True))),
     Module("sign-ins", LoginEvent, "Sign-in history", SYSTEM,
         [("Account", lambda e: e.user or "Unknown account", "user__username"), ("Role", "role", "role"), ("Successful", "success", "success"), ("Time", "created", "created")],
-        search=["user__username", "user__first_name", "role"], filters=["success"], date_field="created", related=["user"], can_add=False, can_edit=False, can_delete=False, superuser=True),
+        search=["user__username", "user__first_name", "role"], filters=["success"], date_field="created", related=["user"], can_add=False, can_edit=False, can_delete=False),
     Module("audit", AuditLog, "Audit log", SYSTEM,
         [("Time", "created", "created"), ("By", lambda e: e.actor or "System or public form", "actor__username"), ("Action", "get_action_display", "action"), ("Type", "model", "model"), ("Record", "label", "label"), ("Changed fields", "fields")],
-        search=["label", "model", "actor__username", "fields"], filters=["action"], date_field="created", related=["actor"], can_add=False, can_edit=False, can_delete=False, superuser=True),
+        search=["label", "model", "actor__username", "fields"], filters=["action"], date_field="created", related=["actor"], can_add=False, can_edit=False, can_delete=False),
 ]
 BY_SLUG = {module.slug: module for module in MODULES}
 

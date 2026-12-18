@@ -45,6 +45,7 @@ class Application(models.Model):
     remarks = models.TextField("internal remarks", max_length=2000, blank=True, help_text="Only the school office sees this.")
     student = models.OneToOneField("records.Student", on_delete=models.SET_NULL, null=True, blank=True, editable=False,
         related_name="admission_application")
+    consent_at = models.DateTimeField("privacy consent given", null=True, blank=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 
@@ -94,6 +95,7 @@ class Enquiry(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     message = models.TextField(max_length=2500)
     resolved = models.BooleanField(default=False)
+    consent_at = models.DateTimeField("privacy consent given", null=True, blank=True, editable=False)
     remarks = models.TextField("internal remarks", max_length=2000, blank=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="+")
     created = models.DateTimeField(auto_now_add=True)
@@ -137,6 +139,7 @@ class TeacherApplication(models.Model):
     resume = models.FileField("resume / CV", upload_to="resumes/%Y/%m/", storage=private_storage, blank=True, validators=[validate_document])
     photo = models.FileField("photograph", upload_to="applicant-photos/%Y/%m/", storage=private_storage, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.RECEIVED, db_index=True)
+    consent_at = models.DateTimeField("privacy consent given", null=True, blank=True, editable=False)
     interview_at = models.DateTimeField(null=True, blank=True)
     interview_place = models.CharField(max_length=200, blank=True)
     applicant_message = models.TextField("message to applicant", max_length=1000, blank=True,

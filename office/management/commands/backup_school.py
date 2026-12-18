@@ -8,6 +8,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 FOLDERS = {"media": "MEDIA_ROOT", "private-media": "PRIVATE_MEDIA_ROOT"}
@@ -47,6 +48,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--output", help="Full path of the zip file to create.")
+        parser.add_argument("--before-update", action="store_true", help="Back up only when the database has records and is about to be changed by migrate.")
 
     def handle(self, *args, **options):
+        if options["before_update"]:
+            executor = MigrationExecutor(connection)
+            if not executor.loader.applied_migrations or not executor.migration_plan(executor.loader.graph.leaf_nodes()):
+                return
         self.stdout.write(f"Backup saved to {make_backup(options['output'])}")

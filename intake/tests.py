@@ -35,13 +35,13 @@ def resume(name="resume.pdf", content=b"%PDF-1.7 test"):
 def teacher_data(**extra):
     return {"name": "Demo Candidate", "email": "candidate@example.test", "phone": "9999999999", "address": "Orai", "date_of_birth": "1990-02-03",
             "qualification": "B.Ed.", "specialization": "Physics", "experience_years": 2, "subject": "Science", "classes": "Classes 6 to 8",
-            "statement": "I enjoy teaching.", "resume": resume(), **extra}
+            "statement": "I enjoy teaching.", "resume": resume(), "privacy_consent": "on", **extra}
 
 
 class IntakeTests(TestCase):
     application = {"student_name": "Test Student", "date_of_birth": "2018-06-14", "grade": "Class 3",
                    "guardian": "Test Guardian", "phone": "+91 99999 99999", "email": "family@example.test",
-                   "address": "Test address"}
+                   "address": "Test address", "privacy_consent": "on"}
 
     def setUp(self):
         cache.clear()  # request limits are kept in the cache
@@ -66,6 +66,17 @@ class IntakeTests(TestCase):
                                                               "date_of_birth": "2100-01-01"})
         self.assertContains(response, "7 to 15 digits")
         self.assertFalse(Application.objects.exists())
+
+    def test_consent_is_required_and_dated(self):
+        forms = [(reverse("intake:apply"), Application, self.application), ("/services/teach/", TeacherApplication, teacher_data()),
+                 (reverse("intake:contact"), Enquiry, {"name": "Test", "email": "guest@example.test", "message": "Hello", "privacy_consent": "on"})]
+        for url, model, data in forms:
+            with self.subTest(url=url):
+                refused = self.client.post(url, {**data, "privacy_consent": ""})
+                self.assertContains(refused, "tick this box to continue")
+                self.assertFalse(model.objects.exists())
+                self.client.post(url, {**data, **({"resume": resume()} if "resume" in data else {})})
+                self.assertIsNotNone(model.objects.get().consent_at)
 
     def test_rejects_unreadable_document(self):
         response = self.client.post(reverse("intake:apply"), {**self.application,
@@ -93,7 +104,7 @@ class IntakeTests(TestCase):
         for endpoint, kind in [("contact", Enquiry.Kind.CONTACT), ("admission_enquiry", Enquiry.Kind.ADMISSION)]:
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.post(reverse("intake:" + endpoint),
-                    {"name": "Test", "email": "guest@example.test", "message": "When can I visit?"}, follow=True)
+                    {"name": "Test", "email": "guest@example.test", "message": "When can I visit?", "privacy_consent": "on"}, follow=True)
             self.assertContains(response, "Enquiry received")
             self.assertTrue(Enquiry.objects.filter(kind=kind).exists())
         self.assertEqual(len(mail.outbox), 4)
@@ -115,7 +126,7 @@ class IntakeTests(TestCase):
     @override_settings(EMAIL_BACKEND=DUMMY)
     def test_pending_confirmation_retries_once(self):
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(reverse("intake:contact"), {"name": "Test", "email": "guest@example.test", "message": "Hello"}, follow=True)
+            response = self.client.post(reverse("intake:contact"), {"name": "Test", "email": "guest@example.test", "message": "Hello", "privacy_consent": "on"}, follow=True)
         self.assertContains(response, "No confirmation email has been sent")
         item = Confirmation.objects.get()
         self.assertFalse(item.delivered)
@@ -153,7 +164,7 @@ class IntakeTests(TestCase):
 
     def test_admission_needs_approval_and_happens_once(self):
         room = Classroom.objects.create(name="Class 3", section="A")
-        app = Application.objects.create(**self.application, gender="Female")
+        app = Application.objects.create(**{k: v for k, v in self.application.items() if k != "privacy_consent"}, gender="Female")
         with self.assertRaises(ValidationError):
             admit(app, room, "SPS-1")
         change_status(app, "approved")

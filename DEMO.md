@@ -7,6 +7,7 @@ Sign-in details are written to `data/demo-access.txt`. Keep that file private.
 | Account | Shows |
 |---|---|
 | `sps.demo.admin` | Everything in `/office/` |
+| `sps.demo.principal` | The Principal role: dashboard, reports and school records, without accounts and roles |
 | `sps.demo.office` | An office account limited to admissions |
 | `sps.demo.teacher` | Class teacher of Demo Class 8, also teaches mathematics in other sections |
 | `sps.demo.teacher02` | Class teacher of Demo Class 6, also teaches English in other sections |

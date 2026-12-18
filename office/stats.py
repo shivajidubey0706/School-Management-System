@@ -43,8 +43,8 @@ def monthly(queryset, field, value=None):
     return [float(found.get((m.year, m.month)) or 0) for m in months]
 
 
-def chart(title, kind, labels, series, unit="", note="", url=""):
-    return {"title": title, "kind": kind, "labels": labels, "series": [{"name": n, "values": v} for n, v in series],
+def chart(title, kind, labels, series, unit="", note="", url="", axis="Period"):
+    return {"title": title, "axis": axis, "kind": kind, "labels": labels, "series": [{"name": n, "values": v} for n, v in series],
             "unit": unit, "note": note, "url": url}
 
 
@@ -145,7 +145,7 @@ def attention(user):
 
 
 # (label, module, icon). Each appears only to accounts that may add that record.
-SHORTCUTS = [("Add student", "students", "cap"), ("Record payment", "payments", "receipt"), ("Post announcement", "announcements", "megaphone"),
+SHORTCUTS = [("Add student", "students", "cap"), ("Add teacher", "teachers", "users"), ("Record payment", "payments", "receipt"), ("Post announcement", "announcements", "megaphone"),
              ("Publish news", "news", "globe"), ("Add event", "events", "calendar"), ("Add gallery photo", "gallery", "image")]
 
 

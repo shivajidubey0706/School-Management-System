@@ -46,9 +46,10 @@ function draw(box, data) {
     svg('line', {x1: PAD.left, x2: W - PAD.right, y1: y(value), y2: y(value), class: value ? 'grid-line' : 'axis'}, chart);
     svg('text', {x: PAD.left - 8, y: y(value) + 4, 'text-anchor': 'end'}, chart).textContent = compact.format(value);
   }
-  const every = Math.ceil(count / 7);
+  const every = Math.ceil(count / 7), room = Math.max(6, Math.floor(band * every / 7));
+  const short = label => label.length > room ? label.slice(0, room - 1) + '…' : label;
   data.labels.forEach((label, i) => {
-    if (i % every === 0) svg('text', {x: x(i), y: H - 6, 'text-anchor': 'middle'}, chart).textContent = label;
+    if (i % every === 0) svg('text', {x: x(i), y: H - 6, 'text-anchor': 'middle'}, chart).textContent = short(label);
   });
   if (data.kind === 'bar') {
     const width = Math.min(24, (band * 0.7 - 2 * (series.length - 1)) / series.length);
@@ -99,7 +100,7 @@ function draw(box, data) {
   html('summary', '', 'Show as table', details);
   const table = html('table', '', undefined, html('div', '', undefined, details));
   const head = html('tr', '', undefined, html('thead', '', undefined, table));
-  ['Period', ...series.map(s => s.name)].forEach(name => html('th', '', name, head).scope = 'col');
+  [data.axis || 'Period', ...series.map(s => s.name)].forEach(name => html('th', '', name, head).scope = 'col');
   const body = html('tbody', '', undefined, table);
   data.labels.forEach((label, i) => {
     const row = html('tr', '', undefined, body);

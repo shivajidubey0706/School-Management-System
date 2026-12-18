@@ -1,27 +1,61 @@
-"""Portal notifications. Email is queued separately in intake.notifications."""
+"""Portal notifications. They are shown after sign-in and are not sent by email, SMS or WhatsApp.
+
+Email is separate: see intake.notifications.
+"""
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.urls import reverse
+from django.utils import timezone
 
 from .models import Notification
 
 MODEL_BACKEND = "django.contrib.auth.backends.ModelBackend"
 
 
-def notify(users, title, body="", url=""):
+def send(targets, title, body="", kind="general", key=""):
+    """`targets` maps each recipient's id to the page that the notification opens."""
+    title, body, now = title[:180], body[:400], timezone.now()
+    if key:
+        # A repeated change refreshes the unread notification instead of adding another one.
+        waiting = Notification.objects.filter(recipient__in=targets, subject_key=key, title=title, read=False)
+        fresh = set(waiting.values_list("recipient", flat=True))
+        waiting.update(body=body, created=now)
+        targets = {pk: url for pk, url in targets.items() if pk not in fresh}
     Notification.objects.bulk_create([
-        Notification(recipient_id=pk, title=title[:180], body=body[:400], url=url)
-        for pk in {getattr(user, "pk", user) for user in users}])
+        Notification(recipient_id=pk, title=title, body=body, url=url, kind=kind, subject_key=key, created=now) for pk, url in targets.items()])
+
+
+def notify(users, title, body="", url="", kind="general", key=""):
+    send({getattr(user, "pk", user): url for user in users}, title, body, kind, key)
 
 
 def notify_staff(permission, title, body="", url=""):
     """Notify active office accounts that are allowed to see this kind of record."""
     staff = get_user_model().objects.with_perm(permission, backend=MODEL_BACKEND).filter(is_staff=True, is_active=True)
-    notify(staff.distinct(), title, body, url)
+    notify(staff.distinct(), title, body, url, "office")
 
 
-def notify_family(student, title, body="", url=""):
+def portal_page(student, section):
+    return reverse("records:student_section", args=[student.pk, section])
+
+
+def notify_parents(student, title, body="", section="attendance", kind="attendance", key=""):
+    notify(student.guardians.filter(is_active=True), title, body, portal_page(student, section), kind, key)
+
+
+def notify_family(student, title, body="", url="", kind="general", key=""):
     people = [student.user_id, *student.guardians.filter(is_active=True).values_list("pk", flat=True)]
-    notify(people, title, body, url)
+    notify(people, title, body, url, kind, key)
+
+
+def notify_section(room, title, body="", section="homework", kind="homework", key=""):
+    """Every active student of a section and their parents. A parent of two classmates gets one notification."""
+    targets = {}
+    for student in room.students.filter(status="active").select_related("user").prefetch_related("guardians"):
+        for person in (student.user, *student.guardians.all()):
+            if person.is_active:
+                targets.setdefault(person.pk, portal_page(student, section))
+    send(targets, title, body, kind, key)
 
 
 def audience_users(notice):

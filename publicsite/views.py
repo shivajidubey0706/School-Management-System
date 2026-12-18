@@ -74,6 +74,8 @@ def home(request):
 def page_context(slug, params):
     """Extra content that belongs to one page."""
     school = SchoolProfile.load()
+    if slug == "privacy":
+        return {"retention": school.pairs(school.retention_policy)}
     if slug == "vision":
         return {"values": school.pairs(school.values)}
     if slug == "about":

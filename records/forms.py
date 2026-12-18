@@ -2,8 +2,10 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
 
+from django.utils import timezone
+
 from intake.forms import check_phone
-from .models import Guardian, Student, Teacher
+from .models import Document, Guardian, Student, Teacher
 
 
 class RegistrationForm(UserCreationForm):
@@ -11,6 +13,10 @@ class RegistrationForm(UserCreationForm):
     full_name = forms.CharField(max_length=150)
     email = forms.EmailField()
     phone = forms.CharField(max_length=30)
+    privacy_consent = forms.BooleanField(label='I have read the privacy policy and agree to the school using my details and, once linked, showing me my child\'s records.',
+        help_text='Read the <a href="/privacy/" target="_blank">privacy policy</a>. Opens in a new tab.',
+        error_messages={'required': 'Please read the privacy policy and tick this box to continue.'})
+    field_order = ['full_name', 'username', 'email', 'phone', 'password1', 'password2', 'privacy_consent']
 
     class Meta(UserCreationForm.Meta):
         model = get_user_model()
@@ -25,7 +31,7 @@ class RegistrationForm(UserCreationForm):
         first, _, last = self.cleaned_data['full_name'].strip().partition(' ')
         user.first_name, user.last_name = first[:150], last[:150]
         user.save()
-        Guardian.objects.create(user=user, phone=self.cleaned_data['phone'])
+        Guardian.objects.create(user=user, phone=self.cleaned_data['phone'], consent_at=timezone.now())
         return user
 
 
@@ -55,3 +61,27 @@ class ProfileForm(forms.Form):
             self.record.phone = self.cleaned_data['phone']
             self.record.address = self.cleaned_data['address']
             self.record.save()
+
+
+class DocumentForm(forms.ModelForm):
+    upload = forms.FileField(required=False, help_text='PDF only, up to 5 MB.')
+
+    class Meta:
+        model = Document
+        fields = ['student', 'title']
+
+    def clean_upload(self):
+        file = self.cleaned_data.get('upload')
+        if not file and not self.instance.pk:
+            raise forms.ValidationError('Choose a PDF.')
+        if file and (file.size > 5*1024*1024 or file.read(5) != b'%PDF-'):
+            raise forms.ValidationError('Choose a PDF of up to 5 MB.')
+        if file:
+            file.seek(0)
+        return file
+
+    def save(self, commit=True):
+        file = self.cleaned_data.get('upload')
+        if file:
+            self.instance.pdf = file.read()
+        return super().save(commit=commit)

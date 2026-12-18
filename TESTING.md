@@ -1,10 +1,10 @@
-# Verification report, 17 December 2026
+# Verification report, 18 December 2026
 
 Checked on Windows 11 with Python 3.14, Django 5.2.20 and SQLite.
 
 | Check | Result |
 |---|---|
-| `manage.py test` | 96 tests pass on SQLite. On PostgreSQL 95 pass and one SQLite-only test is skipped |
+| `manage.py test` | 130 tests pass on SQLite. On PostgreSQL 129 pass and one SQLite-only test is skipped |
 | `manage.py makemigrations --check` | No missing migrations |
 | Link crawl as visitor, administrator, office clerk, teacher (two), parent, student | No broken or forbidden links. The administrator crawl stopped at its 2,600-page limit |
 | `/admin/` pages | All open, except five add pages that are disabled on purpose |
@@ -25,9 +25,19 @@ PostgreSQL checks used PGlite (PostgreSQL 19 compiled to WebAssembly), because W
 
 The rows for `Start-School-v2.cmd`, backup, restore, demo removal and history pruning, the S3 emulator, `render.yaml` and the PostgreSQL link crawl were checked by hand before the redesign and not repeated after it. Since then demo removal also covers the new sample content, and `config/storage.py` gained logo handling. Automated tests cover both commands and logo uploads.
 
+Checked on 18 December for the principal, notification and privacy changes:
+
+| Check | Result |
+|---|---|
+| Update of a copy of the real database | 1,794 rows compared, none missing or changed |
+| Update from `main` with full demo data on PostgreSQL | 1,660 rows compared, none missing. Only the profile's "updated" time changed |
+| Add, edit and delete in every office module that allows it | Works as administrator. The principal is refused only where the role says so |
+| Link crawl as visitor, principal, administrator, clerk, teachers, parent, student | No broken links. The principal and administrator crawls stopped at their page limits |
+| Headless Chrome: new and changed pages at 1440, 820 and 390 pixels | No sideways scrolling or script errors |
+
 ## What the tests cover
 
-Branding, homepage slides and sections, calendar, sign-in choices, public pages, forms and validation, duplicate applications, file types and sizes, private files, tracking, corrections, admission to student, recruitment, portal access limits, attendance, marks and publishing, timetable clashes, fees, demo payments, payment signatures and webhook, email queue, password links, roles, record management, exports, audit log, visitor and login counts, lockout, chatbot replies, limits and failures, demo setup and removal, restore safety.
+Principal access and limits, reports, absence and homework notifications, notification history, consent, access between families, sessions, branding, homepage slides and sections, calendar, sign-in choices, public pages, forms and validation, duplicate applications, file types and sizes, private files, tracking, corrections, admission to student, recruitment, portal access limits, attendance, marks and publishing, timetable clashes, fees, demo payments, payment signatures and webhook, email queue, password links, roles, record management, exports, audit log, visitor and login counts, lockout, chatbot replies, limits and failures, demo setup and removal, restore safety.
 
 ## Not verified
 
@@ -42,6 +52,10 @@ These need real accounts or a server, so only simulated replies were tested:
 
 ## Known limits
 
+- Portal notifications are seen after sign-in. They are not sent by email, SMS or WhatsApp.
+- Announcements scheduled for later appear on time but do not send a notification.
+- Absences are announced for registers up to seven days old.
+- Students cannot hand in homework online, and there is no second sign-in step for office accounts.
 - PDF files use a font without Hindi characters. CSV exports and the website support Hindi.
 - Applicants track status with reference and email. There is no one-time code.
 - `Start-School.cmd` uses Django's local server. Use `compose.yaml` for public hosting.

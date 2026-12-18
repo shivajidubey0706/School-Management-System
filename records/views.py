@@ -13,10 +13,11 @@ from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q, Sum
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -24,12 +25,13 @@ from django.views.decorators.http import require_POST
 from config.security import limit_posts
 from config.storage import send_private
 from intake.notifications import email_configured
+from office.models import Notification
 from office.notify import notify_staff
 from publicsite.models import SchoolProfile
 from . import payments, pdfs
 from .access import allowed_subjects, documents_for, family, is_class_teacher, notices_for, teaching_rooms, user_rooms
 from .forms import ProfileForm, RegistrationForm
-from .models import (WEEKDAYS, Assignment, Attendance, Document, ExamPaper, Fee, GatewayOrder, Notice, Payment, Result,
+from .models import (WEEKDAYS, Assignment, Attendance, Document, ExamPaper, Fee, GatewayOrder, Guardian, Notice, Payment, Result,
                      Student, Timetable)
 
 login = login_required(login_url='records:login')
@@ -93,6 +95,7 @@ def home(request):
     leads = rooms.filter(teachers=user, strength__gt=0)
     marked = set(Attendance.objects.filter(student__classroom__in=leads, date=today).values_list('student__classroom', flat=True))
     return render(request, 'records/home.html', {
+        'ask_consent': Guardian.objects.filter(user=user, consent_at=None).exists(),
         'children': children, 'cards': cards, 'classes': rooms, 'today': today,
         'unmarked': [room for room in leads if room.pk not in marked],
         'homework': Assignment.objects.filter(classroom__in=[c.classroom_id for c in children], due_date__gte=today)
@@ -111,11 +114,53 @@ def notice_list(request):
 
 @private
 def notifications(request):
+    mine = request.user.school_notifications
     if request.method == 'POST':
-        request.user.school_notifications.filter(read=False).update(read=True)
+        count = mine.filter(read=False).update(read=True, read_at=timezone.now())
+        messages.success(request, f'{count} notification{"" if count == 1 else "s"} marked as read.')
         return redirect('records:notifications')
-    page = Paginator(request.user.school_notifications.all(), 20).get_page(request.GET.get('page'))
-    return render(request, 'records/notifications.html', {'page': page})
+    used = set(mine.order_by().values_list('kind', flat=True).distinct())
+    show = 'unread' if request.GET.get('show') == 'unread' else ''
+    kind = request.GET.get('kind', '') if request.GET.get('kind') in used else ''
+    rows = mine.all()
+    if show:
+        rows = rows.filter(read=False)
+    if kind:
+        rows = rows.filter(kind=kind)
+    query = urlencode({k: v for k, v in (('show', show), ('kind', kind)) if v})
+    return render(request, 'records/notifications.html', {'page': Paginator(rows, 20).get_page(request.GET.get('page')), 'show': show, 'kind': kind,
+        'query': query, 'kinds': [c for c in Notification.Kind.choices if c[0] in used]})
+
+
+@private
+def open_notification(request, pk):
+    """Mark one notification as read and go to the page it is about."""
+    item = get_object_or_404(request.user.school_notifications, pk=pk)
+    if not item.read:
+        item.read, item.read_at = True, timezone.now()
+        item.save(update_fields=['read', 'read_at'])
+    return redirect(item.url if url_has_allowed_host_and_scheme(item.url, None) else 'records:notifications')
+
+
+@private
+@require_POST
+def toggle_notification(request, pk):
+    item = get_object_or_404(request.user.school_notifications, pk=pk)
+    item.read = not item.read
+    item.read_at = timezone.now() if item.read else None
+    item.save(update_fields=['read', 'read_at'])
+    back = QueryDict(request.POST.get('back', '')[:100])
+    query = urlencode({k: back[k] for k in ('show', 'kind') if back.get(k)})
+    return redirect(reverse('records:notifications') + ('?' + query if query else ''))
+
+
+@private
+@require_POST
+def consent(request):
+    """Record the time a parent agreed. An earlier answer is kept."""
+    if request.POST.get('agree') == 'yes' and Guardian.objects.filter(user=request.user, consent_at=None).update(consent_at=timezone.now()):
+        messages.success(request, 'Thank you. Your consent has been recorded.')
+    return redirect('records:home')
 
 
 @private

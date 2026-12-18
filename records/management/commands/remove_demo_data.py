@@ -47,6 +47,6 @@ class Command(BaseCommand):
         with transaction.atomic():
             for rows in targets:
                 rows.delete()
-            for name in ["cohort", "roles", "accounts", "website", "showcase", "people", "academics", "finance", "requests"]:
+            for name in ["cohort", "accounts", "principal", "website", "showcase", "people", "academics", "finance", "requests"]:
                 SeedMarker.objects.get_or_create(name=name)  # so the next start does not add them again
         self.stdout.write("Demo records removed. Sample website wording stays under School profile until you edit it.")

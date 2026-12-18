@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -204,11 +204,17 @@ class SchoolProfile(models.Model):
     principal_name = models.CharField(max_length=120, blank=True)
     principal_message = models.TextField(blank=True)
     principal_photo = models.ImageField(upload_to="school/principal/", blank=True, validators=[limit_upload, IMAGE_TYPES])
+    number_prefix = models.CharField("prefix for admission and receipt numbers", max_length=8, default="SPS", validators=[
+        RegexValidator(r"^[A-Z0-9]{2,8}\Z", "Use 2 to 8 capital letters or digits.")], help_text="Used for new numbers only. Existing numbers never change.")
     school_timings = models.CharField(max_length=200, blank=True)
     admissions_open = models.BooleanField(default=True, help_text="Untick to close the online application form.")
     admissions_notice = models.CharField(max_length=200, default="Online applications are open. Contact the office for seat availability.")
     admission_process = models.TextField(blank=True, help_text="One step per line, as Title: explanation.")
     admission_documents = models.TextField(blank=True, help_text="One document per line.")
+    privacy_officer = models.CharField("privacy contact", max_length=120, blank=True, help_text="Name and position of the person who answers privacy questions and complaints.")
+    privacy_email = models.EmailField("privacy email", blank=True)
+    retention_policy = models.TextField("how long records are kept", blank=True, max_length=2000, help_text="One rule per line, as Record: period. Shown in the privacy policy.")
+    privacy_approved_on = models.DateField("privacy policy approved on", null=True, blank=True, help_text="Fill in after the school has read and approved the policy. Until then the policy page says it is awaiting approval.")
     show_sample_notice = models.BooleanField(default=True, help_text="Shows a banner saying the site contains sample content. Untick after the school has approved all text and photographs.")
     updated = models.DateTimeField(auto_now=True)
 

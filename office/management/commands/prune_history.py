@@ -1,6 +1,7 @@
 """Delete old analytics and chatbot conversations."""
 from datetime import timedelta
 
+from axes.models import AccessAttempt, AccessLog
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -19,7 +20,8 @@ class Command(BaseCommand):
         day = timezone.localdate() - timedelta(days=max(options["days"], 31))
         chat = timezone.now() - timedelta(days=max(options["chat_days"], 1))
         for rows in (PageView.objects.filter(date__lt=day), UserActivity.objects.filter(date__lt=day),
-                     LoginEvent.objects.filter(created__date__lt=day), Conversation.objects.filter(updated__lt=chat)):
+                     LoginEvent.objects.filter(created__date__lt=day), AccessLog.objects.filter(attempt_time__date__lt=day),
+                     AccessAttempt.objects.filter(attempt_time__date__lt=day), Conversation.objects.filter(updated__lt=chat)):
             count = rows.count()
             rows.delete()
             self.stdout.write(f"{count} {rows.model._meta.verbose_name_plural} deleted")

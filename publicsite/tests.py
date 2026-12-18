@@ -126,7 +126,7 @@ class WebsiteModuleTests(TestCase):
         from intake.models import Enquiry
         self.client.logout()
         self.assertContains(self.client.get("/"), 'action="/services/contact/"')
-        self.client.post("/services/contact/", {"name": "Asha", "email": "asha@example.test", "message": "May we visit?"})
+        self.client.post("/services/contact/", {"name": "Asha", "email": "asha@example.test", "message": "May we visit?", "privacy_consent": "on"})
         self.assertTrue(Enquiry.objects.filter(name="Asha", kind="contact").exists())
 
 
@@ -145,3 +145,16 @@ class SignInTests(TestCase):
     def test_each_choice_has_its_own_wording(self):
         for role, text in {"student": "Student sign in", "parent": "Parent sign in", "teacher": "Teacher sign in", "office": "Principal and office sign in", "other": "For students"}.items():
             self.assertContains(self.client.get("/portal/login/", {"as": role}), text)
+
+    def test_privacy_policy_follows_the_school_profile(self):
+        page = self.client.get("/privacy/")
+        self.assertContains(page, "awaiting review and approval")
+        self.assertContains(page, "has not published its retention periods")
+        profile = SchoolProfile.objects.first() or SchoolProfile()
+        profile.privacy_officer, profile.privacy_email = "A. Person, Vice Principal", "privacy@example.test"
+        profile.retention_policy, profile.privacy_approved_on = "Enquiries: one year", timezone.localdate()
+        profile.save()
+        page = self.client.get("/privacy/")
+        self.assertNotContains(page, "awaiting review and approval")
+        for text in ("A. Person, Vice Principal", "privacy@example.test", "one year"):
+            self.assertContains(page, text)

@@ -49,7 +49,7 @@ def apply(request):
         return finish(request, kind="application", reference=application.reference)
     return show_form(request, form, title="Apply for admission", action="Submit application", crumb="admissions",
         intro="Submit student and guardian details to the admissions office. Keep your reference to follow the application.",
-        sections={"grade": "Student", "guardian": "Parent or guardian", "birth_certificate": "Documents"})
+        sections={"grade": "Student", "guardian": "Parent or guardian", "birth_certificate": "Documents", "privacy_consent": "Privacy"})
 
 
 @never_cache
@@ -90,7 +90,7 @@ def teacher_apply(request):
         return finish(request, kind="teaching", reference=application.reference)
     return show_form(request, form, title="Apply to teach", action="Submit teaching application", crumb="careers",
         intro="Tell the school office about your qualifications and teaching experience.",
-        sections={"name": "About you", "qualification": "Qualifications and experience", "statement": "Cover letter and files"})
+        sections={"name": "About you", "qualification": "Qualifications and experience", "statement": "Cover letter and files", "privacy_consent": "Privacy"})
 
 
 @never_cache

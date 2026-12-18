@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -20,6 +20,7 @@ from reportlab.pdfgen import canvas
 
 from intake.models import Application, ApplicationEvent, Enquiry, TeacherApplication
 from office.models import AuditLog, SeedMarker
+from office.roles import PRINCIPAL
 from office.signals import audit_paused
 from publicsite.models import FAQ, Article, Event, SchoolProfile, Testimonial
 from records.models import (Assignment, Attendance, Classroom, Exam, ExamPaper, Fee, FeeStructure, Grade, Guardian, Notice,
@@ -30,16 +31,6 @@ NAMES = ["Aarav", "Diya", "Kabir", "Meera", "Ishaan", "Anaya", "Rohan", "Tara", 
 MORE_NAMES = ["Arjun", "Pari", "Vihaan", "Kiara", "Yash", "Navya", "Reyansh", "Ira", "Laksh", "Myra", "Om", "Zoya", "Neel", "Riya", "Ayaan", "Isha"]
 # First ten math scores from StudentsPerformance.csv; see DEMO.md for provenance.
 MATH_SCORES = [72, 69, 90, 47, 76, 71, 88, 40, 64, 38]
-
-ROLES = {
-    "Admissions office": {"intake": ["application", "attachment", "enquiry", "teacherapplication", "confirmation"],
-                          "records": ["student", "guardian"], "view": ["classroom", "grade"]},
-    "Accounts office": {"records": ["feestructure", "fee", "payment"], "view": ["student", "guardian", "gatewayorder", "grade", "classroom"]},
-    "Academic office": {"records": ["grade", "classroom", "subject", "teachingassignment", "attendance", "exam", "exampaper", "result", "timetable",
-                                    "assignment", "notice", "shareddocument"], "view": ["student", "teacher", "guardian"]},
-    "Website editor": {"publicsite": ["article", "galleryphoto", "event", "faq", "testimonial", "schoolprofile", "contactdetails"],
-                       "view": ["conversation"]},
-}
 
 CLASSES = [
     ("Classes 1 and 2", "Reading, writing and number sense through stories, songs, drawing and short activities. Children build confidence in speaking and working with others."),
@@ -96,7 +87,7 @@ def stamp(rows_and_dates):
 
 class Command(BaseCommand):
     help = "Create fictional school records for the local demo. Finished stages are skipped."
-    stages = ["cohort", "roles", "accounts", "website", "showcase", "people", "academics", "finance", "requests"]
+    stages = ["cohort", "accounts", "principal", "website", "showcase", "people", "academics", "finance", "requests"]
 
     def handle(self, *args, **kwargs):
         self.public = not settings.DEBUG
@@ -104,7 +95,7 @@ class Command(BaseCommand):
             raise CommandError("Demo setup is available only in local development, or when DEMO_DATA is set to website or full.")
         if self.public and settings.DEMO_PASSWORD and len(settings.DEMO_PASSWORD) < 12:
             raise CommandError("DEMO_PASSWORD needs at least 12 characters.")
-        stages = ["roles", "website", "showcase"] if self.public and settings.DEMO_DATA == "website" else self.stages
+        stages = ["website", "showcase"] if self.public and settings.DEMO_DATA == "website" else self.stages
         self.access = settings.DATA_DIR / "demo-access.txt"
         self.password = self.find_password()
         self.today = timezone.localdate()
@@ -191,18 +182,12 @@ class Command(BaseCommand):
                 ("student-life", "Demo activity · Reading circle", "Students discuss a short story and share their favourite passage.")]:
             Article.objects.create(page=page, title=title, text=body, category="Demo", published=True)
 
-    def roles(self):
-        """Starter office roles. These are useful for the real school too."""
-        for name, spec in ROLES.items():
-            group, created = Group.objects.get_or_create(name=name)
-            if not created:
-                continue
-            for app, models in spec.items():
-                if app == "view":
-                    wanted = Permission.objects.filter(codename__in=[f"view_{m}" for m in models], content_type__app_label__in=["records", "assistant"])
-                else:
-                    wanted = Permission.objects.filter(content_type__app_label=app, content_type__model__in=models)
-                group.permissions.add(*wanted)
+    def principal(self):
+        """A demo head of school with the real Principal role, so the dashboard can be shown."""
+        if self.public or User.objects.filter(username="sps.demo.principal").exists():
+            return
+        head = self.account("sps.demo.principal", "Demo Principal", is_staff=True)
+        head.groups.add(*Group.objects.filter(name=PRINCIPAL))
 
     def accounts(self):
         if self.public:  # a shared password must never open real records on a public server

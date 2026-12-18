@@ -9,6 +9,7 @@ where py >nul 2>nul || (echo Install Python 3.11 or later from python.org, then 
 py -m venv .venv || goto failed
 :ready
 "%PY%" -c "import django, axes, whitenoise, PIL, dotenv, reportlab" 2>nul || "%PY%" -m pip install -r requirements.txt || goto failed
+"%PY%" manage.py backup_school --before-update || goto failed
 "%PY%" manage.py migrate --noinput || goto failed
 if not "%SCHOOL_PRODUCTION%"=="1" "%PY%" manage.py seed_school_demo || goto failed
 echo.

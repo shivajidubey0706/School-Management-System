@@ -6,12 +6,25 @@ USER = settings.AUTH_USER_MODEL
 
 
 class Notification(models.Model):
+    """A message inside the portal. Nothing here is sent by email or SMS."""
+    class Kind(models.TextChoices):
+        ATTENDANCE = "attendance", "Attendance"
+        HOMEWORK = "homework", "Homework"
+        RESULTS = "results", "Results"
+        FEES = "fees", "Fees"
+        NOTICE = "notice", "Announcements"
+        OFFICE = "office", "School office"
+        GENERAL = "general", "General"
+
     recipient = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="school_notifications")
+    kind = models.CharField("type", max_length=12, choices=Kind.choices, default=Kind.GENERAL)
     title = models.CharField(max_length=180)
     body = models.CharField(max_length=400, blank=True)
     url = models.CharField(max_length=200, blank=True)
     read = models.BooleanField(default=False)
-    created = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField("read on", null=True, blank=True)
+    subject_key = models.CharField(max_length=60, blank=True, editable=False, db_index=True)  # what it is about, such as homework:12
+    created = models.DateTimeField("sent", default=timezone.now)
 
     class Meta:
         ordering = ["-created", "-pk"]
