@@ -140,3 +140,19 @@ def clean_image(upload, side=1800, limit_mb=8):
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise ValidationError("Choose a valid JPG, PNG or WebP image.")
     return ContentFile(output.getvalue(), name=Path(upload.name).stem[:40] + ".jpg")
+
+
+def clean_logo(upload, side=512):
+    """Re-encode a logo as PNG, keeping its transparent background."""
+    try:
+        upload.seek(0)
+        with Image.open(upload) as image:
+            if image.format not in ("JPEG", "PNG", "WEBP") or image.width * image.height > 40_000_000:
+                raise ValueError
+            result = ImageOps.exif_transpose(image).convert("RGBA")
+            result.thumbnail((side, side))
+            output = io.BytesIO()
+            result.save(output, format="PNG", optimize=True)
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise ValidationError("Choose a valid JPG, PNG or WebP image.")
+    return ContentFile(output.getvalue(), name=Path(upload.name).stem[:40] + ".png")

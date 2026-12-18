@@ -148,7 +148,7 @@ class CrudTests(OfficeCase):
     def test_school_profile_controls_website(self):
         page = self.client.get(self.url("edit_single", "school-profile"))
         data = {k: v for k, v in page.context["form"].initial.items() if v not in (None, False)}
-        data.update(tagline="A new tagline", vision="Our own vision", principal_photo="")
+        data.update(tagline="A new tagline", vision="Our own vision", principal_photo="", logo="")
         data.pop("admissions_open", None)
         self.client.post(self.url("edit_single", "school-profile"), data)
         self.assertEqual(SchoolProfile.objects.count(), 1)

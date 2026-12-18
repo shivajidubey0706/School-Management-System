@@ -10,6 +10,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from publicsite.models import SchoolProfile
 from .models import letter_grade
 
 NAVY, GOLD, LINE, INK = (colors.HexColor(c) for c in ('#10244d', '#b98a2c', '#cfd6e4', '#1d2740'))
@@ -37,16 +38,18 @@ def table(rows, widths, zebra=True):
 
 
 def respond(story, filename, title, pagesize=A4):
+    school = SchoolProfile.load()
+
     def footer(canvas, doc):
         canvas.saveState()
         canvas.setFont('Helvetica', 7.5)
         canvas.setFillColor(colors.HexColor('#5b6680'))
-        canvas.drawString(16 * mm, 9 * mm, f'Spantanz Public School, Orai · generated {timezone.localtime():%d %b %Y, %H:%M}')
+        canvas.drawString(16 * mm, 9 * mm, f'{school.full_name} · generated {timezone.localtime():%d %b %Y, %H:%M}')
         canvas.drawRightString(pagesize[0] - 16 * mm, 9 * mm, f'Page {doc.page}')
         canvas.restoreState()
     buffer = io.BytesIO()
     SimpleDocTemplate(buffer, pagesize=pagesize, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=15 * mm,
-                      bottomMargin=17 * mm, title=title, author='Spantanz Public School').build(story, onFirstPage=footer, onLaterPages=footer)
+                      bottomMargin=17 * mm, title=title, author=school.school_name).build(story, onFirstPage=footer, onLaterPages=footer)
     response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response['Cache-Control'] = 'private, no-store'
@@ -55,7 +58,8 @@ def respond(story, filename, title, pagesize=A4):
 
 def letterhead(title):
     rule = Table([['']], colWidths=[178 * mm], rowHeights=[2], style=TableStyle([('BACKGROUND', (0, 0), (-1, -1), GOLD)]))
-    return [text('Spantanz Public School', HEAD), text('Orai, Uttar Pradesh'), Spacer(1, 6), rule, text(title, TITLE), Spacer(1, 6)]
+    school = SchoolProfile.load()
+    return [text(school.school_name, HEAD), text(school.town), Spacer(1, 6), rule, text(title, TITLE), Spacer(1, 6)]
 
 
 def details(rows):

@@ -5,7 +5,7 @@ from django.urls import include, path
 
 from .media import public_media
 
-admin.site.site_header = "Spantanz Public School administration"
+admin.site.site_header = "School administration"
 admin.site.site_title = "School office"
 urlpatterns = [
     path("admin/", admin.site.urls),

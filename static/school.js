@@ -38,15 +38,29 @@ document.addEventListener('keydown', event => {
   if (open) open.focus();
 });
 
+// The homepage header turns solid once the visitor scrolls
+const masthead = document.querySelector('.home .masthead');
+if (masthead) {
+  const settle = () => masthead.classList.toggle('clear', scrollY < 60);
+  addEventListener('scroll', settle, {passive: true});
+  settle();
+}
+
+// Bring the open tab into view when the row of tabs is wider than the screen
+const tab = document.querySelector('.tabs [aria-current]');
+if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - 60;
+
 // Hero slider
 const hero = document.querySelector('[data-slider]');
 if (hero) {
   const slides = [...hero.querySelectorAll('.slide')];
   const pause = hero.querySelector('[data-pause]');
+  const place = hero.querySelector('[data-count-slides]');
   let index = 0, timer = null;
   const show = next => {
     index = (next + slides.length) % slides.length;
     slides.forEach((slide, i) => { slide.classList.toggle('on', i === index); slide.inert = i !== index; });
+    place.textContent = `${index + 1} / ${slides.length}`;
   };
   const stop = () => { clearInterval(timer); timer = null; pause.textContent = 'Play'; };
   const play = () => { timer = setInterval(() => show(index + 1), 7000); pause.textContent = 'Pause'; };

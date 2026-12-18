@@ -1,1 +1,1 @@
-{% extends "records/base.html" %}{% block title %}My timetable · Spantanz{% endblock %}{% block content %}<div class="title"><h1>My timetable</h1></div>{% include "records/week.html" with own=True %}{% endblock %}
+{% extends "records/base.html" %}{% block title %}My timetable · {{ school.short_name }}{% endblock %}{% block content %}<div class="title"><h1>My timetable</h1></div>{% include "records/week.html" with own=True %}{% endblock %}

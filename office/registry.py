@@ -15,6 +15,17 @@ from .models import AuditLog, LoginEvent
 User = get_user_model()
 
 
+ICONS = {
+    "students": "cap", "teachers": "users", "parents": "user", "staff": "briefcase", "classes": "layers", "sections": "building", "subjects": "book",
+    "allocations": "link", "attendance": "check", "exams": "clipboard", "papers": "file", "results": "chart", "timetable": "clock", "homework": "book",
+    "assignments": "file", "fee-structure": "layers", "fees": "rupee", "payments": "receipt", "online-payments": "card", "admissions": "inbox",
+    "recruitment": "briefcase", "enquiries": "chat", "announcements": "megaphone", "shared-documents": "file", "slides": "image", "news": "globe",
+    "events": "calendar", "gallery": "image", "facilities": "building", "student-life": "trophy", "faculty": "users", "content": "layers", "faqs": "help",
+    "testimonials": "star", "school-profile": "sliders", "contact-details": "phone", "chat-history": "chat", "emails": "mail", "users": "user",
+    "roles": "shield", "sign-ins": "key", "audit": "history",
+}
+
+
 @dataclass
 class Module:
     slug: str
@@ -36,6 +47,7 @@ class Module:
     superuser: bool = False
     help: str = ""
     noun: str = ""
+    headings: dict = field(default_factory=dict)  # field name: heading shown above it in the form
 
     def perm(self, action):
         meta = self.model._meta
@@ -52,8 +64,19 @@ class Module:
         return rows.select_related(*self.related) if self.related else rows
 
     @property
+    def icon(self):
+        return ICONS.get(self.slug, "file")
+
+    @property
     def singular(self):
         return self.noun or str(self.model._meta.verbose_name)
+
+
+def website_entries(slug, title, page, form, noun, help="", label="Title"):
+    """One page of the website as its own module. Permissions are those of website content."""
+    return Module(slug, Article, title, WEBSITE,
+        [(label, "title", "title"), ("Category", "category", "category"), ("Date", "date", "date"), ("Published", "published", "published"), ("Updated", "updated", "updated")],
+        search=["title", "text", "category"], filters=["published"], form=form, noun=noun, help=help, queryset=lambda: Article.objects.filter(page=page))
 
 
 def person(path="user"):
@@ -166,23 +189,32 @@ MODULES = [
         search=["title", "body"], filters=["audience", "important", "classroom"], date_field="published", related=["classroom"], help="Announcements appear in the portal. Use Website content, page School bulletin, for public news."),
     Module("shared-documents", r.SharedDocument, "Portal documents", WEBSITE,
         [("Title", "title", "title"), ("Audience", "get_audience_display", "audience"), ("Added", "created", "created")], search=["title"], filters=["audience"], date_field="created"),
+    Module("slides", Article, "Homepage slides", WEBSITE,
+        [("Headline", "title", "title"), ("Order", "priority", "priority"), ("Published", "published", "published"), ("Updated", "updated", "updated")],
+        search=["title", "text"], filters=["published"], form=f.SlideForm, noun="homepage slide", queryset=lambda: Article.objects.filter(page="home", category__iexact="banner"), help="The large photographs at the top of the homepage. Built-in photographs show until you publish a slide."),
+    website_entries("news", "News", "news", f.NewsForm, "news item", "Public news. Use Announcements for messages inside the portal."),
     Module("events", Event, "Events", WEBSITE,
         [("Event", "title", "title"), ("Category", "category", "category"), ("Date", "starts_on", "starts_on"), ("Venue", "venue", "venue"), ("Published", "published", "published")],
         search=["title", "description", "venue", "category"], filters=["published"], date_field="starts_on"),
     Module("gallery", GalleryPhoto, "Gallery", WEBSITE,
         [("Photo", "title", "title"), ("Album", "category", "category"), ("Date", "date", "date"), ("Published", "published", "published")],
         search=["title", "category", "text"], filters=["published"], date_field="date", form=f.GalleryForm),
-    Module("content", Article, "Website content", WEBSITE,
+    website_entries("facilities", "Facilities", "facilities", f.FacilityForm, "facility"),
+    website_entries("student-life", "Student life", "student-life", f.ActivityForm, "activity"),
+    website_entries("faculty", "Faculty profiles", "faculty", f.FacultyForm, "faculty profile", "Public profiles on the website. Login accounts are under Teachers.", "Name"),
+    Module("content", Article, "All website content", WEBSITE,
         [("Title", "title", "title"), ("Page", "get_page_display", "page"), ("Category", "category", "category"), ("Published", "published", "published"), ("Updated", "updated", "updated")],
         search=["title", "text", "category"], filters=["page", "published"], queryset=lambda: Article.objects.exclude(page="gallery"),
         fields=["page", "title", "category", "text", "date", "priority", "image", "image_description", "document", "video_url", "published"],
-        help="A published Home article in category Banner with an image becomes a homepage slide."),
+        help="Articles for every page of the website, in one list."),
     Module("faqs", FAQ, "FAQs and chatbot", WEBSITE,
         [("Question", "question", "question"), ("Order", "order", "order"), ("On website", "show_on_website", "show_on_website"), ("In chatbot", "use_in_chatbot", "use_in_chatbot")],
         search=["question", "answer", "keywords"], filters=["show_on_website", "use_in_chatbot"], help="The chatbot answers from these entries and from published website content."),
     Module("testimonials", Testimonial, "Testimonials", WEBSITE,
         [("Name", "name", "name"), ("Relation", "relation", "relation"), ("Sample", "is_sample", "is_sample"), ("Published", "published", "published")], search=["name", "quote"], filters=["published"]),
-    Module("school-profile", SchoolProfile, "School profile", WEBSITE, [], single=True, can_add=False, can_delete=False),
+    Module("school-profile", SchoolProfile, "School profile", WEBSITE, [], single=True, can_add=False, can_delete=False,
+        headings={"school_name": "Name and branding", "announcement": "Announcement bar", "tagline": "Homepage and about the school",
+                  "principal_name": "Principal", "school_timings": "Timings and admissions", "show_sample_notice": "Sample content"}),
     Module("contact-details", ContactDetails, "Contact details", WEBSITE, [], single=True, can_add=False, can_delete=False),
     Module("chat-history", Conversation, "Chatbot history", SYSTEM,
         [("Conversation", str), ("Messages", "message_count", "message_count"), ("Last message", "updated", "updated")], search=["messages__text"], date_field="created",

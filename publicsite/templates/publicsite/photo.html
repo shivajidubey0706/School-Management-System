@@ -1,0 +1,1 @@
+{% load static %}{% if article.image %}<img src="{{ article.image.url }}" alt="{{ article.image_description }}" loading="lazy">{% elif school.show_sample_notice and article.stock_photo %}{% with "photos/"|add:article.stock_photo|add:"-800.webp" as source %}<img src="{% static source %}" alt="" loading="lazy">{% endwith %}{% endif %}

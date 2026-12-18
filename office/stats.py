@@ -124,6 +124,31 @@ def dashboard(user):
     return {"groups": [("People", people), ("Applications and enquiries", requests), ("Finance", finance)], "charts": charts}
 
 
+def attention(user):
+    """Work that is waiting, limited to what this account may view."""
+    can = user.has_perm
+    items = []
+
+    def add(allowed, count, one, many, url, icon):
+        if allowed and (number := count()):
+            items.append({"count": number, "label": one if number == 1 else many, "url": url, "icon": icon})
+    add(can("intake.view_application"), Application.objects.filter(status__in=Application.PENDING).count,
+        "admission application to review", "admission applications to review", "/office/admissions/?status=open", "inbox")
+    add(can("intake.view_teacherapplication"), TeacherApplication.objects.filter(status__in=TeacherApplication.PENDING).count,
+        "teaching application to review", "teaching applications to review", "/office/recruitment/?status=open", "briefcase")
+    add(can("intake.view_enquiry"), Enquiry.objects.filter(resolved=False).count, "enquiry to answer", "enquiries to answer", "/office/enquiries/?resolved=0", "chat")
+    add(can("records.view_fee"), Fee.objects.with_totals().filter(balance_total__gt=0, due_date__lt=timezone.localdate()).count,
+        "overdue fee", "overdue fees", "/office/fees/?state=overdue", "rupee")
+    add(can("records.view_guardian"), Guardian.objects.filter(user__school_children__isnull=True).count,
+        "parent not linked to a child", "parents not linked to a child", "/office/parents/", "users")
+    return items
+
+
+# (label, module, icon). Each appears only to accounts that may add that record.
+SHORTCUTS = [("Add student", "students", "cap"), ("Record payment", "payments", "receipt"), ("Post announcement", "announcements", "megaphone"),
+             ("Publish news", "news", "globe"), ("Add event", "events", "calendar"), ("Add gallery photo", "gallery", "image")]
+
+
 def usage_tiles():
     today = timezone.localdate()
     month = today.replace(day=1)

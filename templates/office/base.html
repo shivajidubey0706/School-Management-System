@@ -1,4 +1,6 @@
-{% extends "app.html" %}
+{% extends "app.html" %}{% load icons %}
 {% block area %}School office{% endblock %}
-{% block menu %}<a href="{% url 'office:dashboard' %}"{% if active == "dashboard" %} aria-current="page"{% endif %}>Overview</a>{% if user.is_superuser %}<a href="{% url 'office:analytics' %}"{% if active == "analytics" %} aria-current="page"{% endif %}>Visitors and logins</a>{% endif %}{% for group, modules in menu.items %}<h2>{{ group }}</h2>{% for item in modules %}<a href="{% url 'office:list' item.slug %}"{% if item.slug == module.slug %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}{% endfor %}{% if user.is_superuser %}<h2>Advanced</h2><a href="/admin/">Django admin</a>{% endif %}{% endblock %}
+{% block menu %}<a href="{% url 'office:dashboard' %}"{% if active == "dashboard" %} aria-current="page"{% endif %}>{% icon "home" %}Overview</a>{% if user.is_superuser %}<a href="{% url 'office:analytics' %}"{% if active == "analytics" %} aria-current="page"{% endif %}>{% icon "chart" %}Visitors and logins</a>{% endif %}
+{% for group, modules in menu.items %}<h2>{{ group }}</h2>{% for item in modules %}<a href="{% url 'office:list' item.slug %}"{% if item.slug == module.slug %} aria-current="page"{% endif %}>{% icon item.icon %}{{ item.title }}</a>{% endfor %}{% endfor %}
+{% if user.is_superuser %}<h2>Advanced</h2><a href="/admin/">{% icon "sliders" %}Django admin</a>{% endif %}{% endblock %}
 {% block toplinks %}<a class="hide" href="{% url 'records:home' %}">My portal</a><a class="hide" href="/">Website</a>{% endblock %}

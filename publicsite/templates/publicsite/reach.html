@@ -1,0 +1,6 @@
+{% load icons %}<ul class="reach"><li>{% icon "pin" %}<div><b>Address</b>{% if office_contact.address %}{{ office_contact.address|linebreaksbr }}{% else %}{{ school.full_name }}. The office has not published a full address yet.{% endif %}{% if office_contact.map_url %}<br><a href="{{ office_contact.map_url }}" rel="noopener">Open in Maps</a>{% endif %}</div></li>
+{% if office_contact.phone %}<li>{% icon "phone" %}<div><b>Phone</b><a href="tel:{{ office_contact.phone }}">{{ office_contact.phone }}</a></div></li>{% endif %}
+{% if office_contact.whatsapp %}<li>{% icon "chat" %}<div><b>WhatsApp</b><a href="https://wa.me/{{ office_contact.whatsapp }}" rel="noopener">Message the office</a></div></li>{% endif %}
+{% if office_contact.email %}<li>{% icon "mail" %}<div><b>Email</b><a href="mailto:{{ office_contact.email }}">{{ office_contact.email }}</a></div></li>{% endif %}
+{% if office_contact.office_hours %}<li>{% icon "clock" %}<div><b>Office hours</b>{{ office_contact.office_hours }}</div></li>{% endif %}
+{% if school.school_timings %}<li>{% icon "bell" %}<div><b>School timings</b>{{ school.school_timings }}</div></li>{% endif %}</ul>

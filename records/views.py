@@ -8,12 +8,14 @@ from django.contrib import messages
 from django.contrib.auth import login as sign_in
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.views import LoginView
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
@@ -23,6 +25,7 @@ from config.security import limit_posts
 from config.storage import send_private
 from intake.notifications import email_configured
 from office.notify import notify_staff
+from publicsite.models import SchoolProfile
 from . import payments, pdfs
 from .access import allowed_subjects, documents_for, family, is_class_teacher, notices_for, teaching_rooms, user_rooms
 from .forms import ProfileForm, RegistrationForm
@@ -54,14 +57,46 @@ def attendance_summary(rows):
 
 # ---- Everyone -------------------------------------------------------------
 
+# One form signs in everybody. The choice only changes the wording, never what an account may open.
+SIGN_IN = {
+    'student': ('Student', 'cap', 'See your timetable, homework, results and attendance.', 'Your username is on the slip from the school office.'),
+    'parent': ('Parent', 'users', 'Follow attendance, results, homework and fees for your child.', 'New here? Register first, and the office will link your child.'),
+    'teacher': ('Teacher', 'book', 'Take attendance, enter marks and set homework for your sections.', 'Your username comes from the school office.'),
+    'office': ('Principal and office', 'building', 'Manage students, staff, fees, admissions and the website.', 'For administrators and office staff.'),
+}
+
+
+class SignIn(LoginView):
+    template_name = 'records/login.html'
+
+    def get_context_data(self, **kwargs):
+        chosen = self.request.GET.get('as')
+        return super().get_context_data(roles=SIGN_IN, chosen=chosen if chosen in SIGN_IN else '', role=SIGN_IN.get(chosen), **kwargs)
+
+    def get_default_redirect_url(self):
+        """Office staff start on the dashboard. Everyone else starts in the portal."""
+        user = self.request.user
+        if user.is_staff and not (teaching_rooms(user).exists() or family(user).exists()):
+            return reverse('office:dashboard')
+        return reverse('records:home')
+
+
 @private
 def home(request):
     user = request.user
     children = family(user)
     rooms = teaching_rooms(user).annotate(strength=Count('students', filter=Q(students__status='active'), distinct=True))
     today = timezone.localdate()
+    cards = [{'person': child, 'summary': attendance_summary(Attendance.objects.filter(student=child)),
+              'due': Fee.objects.with_totals().filter(student=child, balance_total__gt=0).aggregate(s=Sum('balance_total'))['s'] or 0,
+              'result': next(iter(grouped_results(child)), None)} for child in children]
+    leads = rooms.filter(teachers=user, strength__gt=0)
+    marked = set(Attendance.objects.filter(student__classroom__in=leads, date=today).values_list('student__classroom', flat=True))
     return render(request, 'records/home.html', {
-        'children': children, 'classes': rooms, 'today': today,
+        'children': children, 'cards': cards, 'classes': rooms, 'today': today,
+        'unmarked': [room for room in leads if room.pk not in marked],
+        'homework': Assignment.objects.filter(classroom__in=[c.classroom_id for c in children], due_date__gte=today)
+        .select_related('subject', 'classroom').order_by('due_date')[:5],
         'periods': Timetable.objects.filter(teacher=user, weekday=today.weekday()).select_related('classroom', 'subject'),
         'notices': notices_for(user, user_rooms(user))[:5], 'alerts': user.school_notifications.filter(read=False)[:5],
         'fees': Fee.objects.with_totals().filter(student__in=children, balance_total__gt=0).select_related('student__user')[:5],
@@ -119,7 +154,7 @@ def forgot_password(request):
     if request.method == 'POST' and ready and form.is_valid():
         try:
             form.save(request=request, use_https=request.is_secure(), email_template_name='records/password_email.txt',
-                      subject_template_name='records/password_subject.txt')
+                      subject_template_name='records/password_subject.txt', extra_email_context={'school': SchoolProfile.load()})
         except OSError:
             messages.error(request, 'The email could not be sent. Please contact the school office.')
         else:

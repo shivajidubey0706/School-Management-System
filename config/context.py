@@ -3,7 +3,7 @@ from django.utils.functional import SimpleLazyObject
 from publicsite.catalog import NAVIGATION, PAGES
 from publicsite.models import ContactDetails, SchoolProfile
 
-MENU = [(label, [(slug, PAGES[slug][0]) for slug in slugs]) for label, slugs in NAVIGATION]
+MENU = [(label, [(slug, *PAGES[slug]) for slug in slugs], photo) for label, slugs, photo in NAVIGATION]
 
 
 def school(request):

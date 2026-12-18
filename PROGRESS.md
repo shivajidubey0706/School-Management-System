@@ -4,6 +4,8 @@ Done means built, connected to the database and tested locally. See `TESTING.md`
 
 - [x] Audit of the existing project, existing records preserved
 - [x] Public website: all requested pages, slider, counters, events, gallery, testimonials, FAQs
+- [x] Redesign of the website, portals and office in one navy, white and gold design system
+- [x] School name, logo, announcement, homepage slides, achievements and social links editable in the office
 - [x] Responsive design with keyboard support and reduced-motion support
 - [x] Office dashboard with database totals and charts
 - [x] Management modules with search, filters, sorting, pages, CSV and PDF export

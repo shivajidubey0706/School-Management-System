@@ -96,7 +96,7 @@ def stamp(rows_and_dates):
 
 class Command(BaseCommand):
     help = "Create fictional school records for the local demo. Finished stages are skipped."
-    stages = ["cohort", "roles", "accounts", "website", "people", "academics", "finance", "requests"]
+    stages = ["cohort", "roles", "accounts", "website", "showcase", "people", "academics", "finance", "requests"]
 
     def handle(self, *args, **kwargs):
         self.public = not settings.DEBUG
@@ -104,7 +104,7 @@ class Command(BaseCommand):
             raise CommandError("Demo setup is available only in local development, or when DEMO_DATA is set to website or full.")
         if self.public and settings.DEMO_PASSWORD and len(settings.DEMO_PASSWORD) < 12:
             raise CommandError("DEMO_PASSWORD needs at least 12 characters.")
-        stages = ["roles", "website"] if self.public and settings.DEMO_DATA == "website" else self.stages
+        stages = ["roles", "website", "showcase"] if self.public and settings.DEMO_DATA == "website" else self.stages
         self.access = settings.DATA_DIR / "demo-access.txt"
         self.password = self.find_password()
         self.today = timezone.localdate()
@@ -245,6 +245,31 @@ class Command(BaseCommand):
                 ("The application was simple, and I could check the status whenever I wanted.", "Parent of a new student")], 1):
             Testimonial.objects.create(quote=quote, name=f"Sample parent {i}", relation=relation, is_sample=True, published=True, order=i)
         Article.objects.create(page="news", title="Online admission form is open", text="Families can now apply online and follow the status with a reference number. Sample notice.", category="Sample", date=self.today, published=True)
+
+    def showcase(self):
+        """Labelled sample entries for the homepage. Never touches wording the school has already written."""
+        profile = SchoolProfile.objects.first()
+        if not profile or not profile.show_sample_notice or not Testimonial.objects.filter(is_sample=True).exists():
+            return
+        for name, text in {
+            "announcement": "Sample announcement: campus visits can be booked through the school office.",
+            "achievements": "Science exhibition (sample): Replace this with a real result, the year and the level.\nSports (sample): Replace this with a real team or student achievement.\n"
+                            "Examinations (sample): Replace this with a verified board or school result.",
+        }.items():
+            if not getattr(profile, name):
+                setattr(profile, name, text)
+        profile.announcement_link = profile.announcement_link or "/contact/"
+        profile.save()
+        for page, rows in {
+            "student-life": [("Sports and games", "Team games, athletics and daily physical education."), ("Music and singing", "Vocal practice, instruments and the morning assembly."),
+                             ("Art and craft", "Drawing, colour and simple craft in every term."), ("Stage and drama", "Plays, recitation and cultural programmes.")],
+            "academics": [("How lessons work", "Teachers begin with a simple example, practise it together and then set independent work."),
+                          ("How progress is checked", "Class tests and term examinations show what to revise. Families see published results in the portal."),
+                          ("Extra help", "Students who fall behind get short practice sessions and clear next steps.")],
+        }.items():
+            for title, text in rows:
+                Article.objects.get_or_create(page=page, title=title, category="Sample", defaults={
+                    "text": text + " Sample entry for the school to confirm.", "published": True, "priority": 1})
 
     def people(self):
         self.subjects()

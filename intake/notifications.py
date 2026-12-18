@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 
+from publicsite.models import SchoolProfile
 from .models import Confirmation
 
 log = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ def deliver(pk):
 def queue_confirmation(email, subject, message):
     """Save an email and try to send it after the surrounding transaction commits."""
     item = Confirmation.objects.create(recipient=email, subject=subject,
-        body=message + "\n\nSpantanz Public School, Orai")
+        body=message + "\n\n" + SchoolProfile.load().full_name)
     transaction.on_commit(lambda: deliver(item.pk), robust=True)
     return item
 

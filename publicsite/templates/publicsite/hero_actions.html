@@ -1,0 +1,1 @@
+{% load icons %}<div class="actions">{% if school.admissions_open %}<a class="btn gold" href="{% url 'intake:apply' %}">Apply for admission {% icon "arrow" %}</a>{% else %}<a class="btn gold" href="/admissions/">See admissions {% icon "arrow" %}</a>{% endif %}<a class="btn light" href="/about/">About our school</a></div>

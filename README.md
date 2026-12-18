@@ -39,11 +39,12 @@ If you start with the root `.venv`, use `..\..\.venv\Scripts\python` in these co
 
 ## Set up the real school
 
-1. **School profile** and **Contact details**: replace the sample wording, then untick "Show sample notice".
-2. **Classes**, **Sections**, **Subjects**: add the real ones. Classes ticked "Show on website" appear in the admission form.
-3. **Teachers**, **Students**, **Parents**: add people. Accounts start without a password. Press **Create password link** on the person's page and share the link privately. It works once and expires in 3 days.
-4. **Roles and permissions**: starter roles exist for admissions, accounts, academics and website editing. Give each office account only the roles it needs.
-5. Remove the demo: run `manage.py backup_school`, then `manage.py remove_demo_data` to preview and `manage.py remove_demo_data --yes` to delete.
+1. **School profile** and **Contact details**: set the school name, logo, announcement bar, principal's message, achievements and social links. When every sample text and photograph is replaced, untick "Show sample notice". The stock photographs on facility and activity cards stop at the same time.
+2. **Homepage slides**, **News**, **Facilities**, **Student life**, **Faculty**, **Events**, **Gallery**: each part of the website has its own page in the office. A published homepage slide replaces the built-in hero photographs.
+3. **Classes**, **Sections**, **Subjects**: add the real ones. Classes ticked "Show on website" appear in the admission form.
+4. **Teachers**, **Students**, **Parents**: add people. Accounts start without a password. Press **Create password link** on the person's page and share the link privately. It works once and expires in 3 days.
+5. **Roles and permissions**: starter roles exist for admissions, accounts, academics and website editing. Give each office account only the roles it needs.
+6. Remove the demo: run `manage.py backup_school`, then `manage.py remove_demo_data` to preview and `manage.py remove_demo_data --yes` to delete.
 
 **Who can do what in the portal.** A class teacher of a section takes attendance and manages every subject there. A subject teacher sees only the subjects given under **Subject allocations**. Parents can register themselves, but see no student until the office links one. Examination marks appear to families only when the office ticks "Results published", and teachers cannot change them after that.
 

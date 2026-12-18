@@ -7,7 +7,7 @@ from django.db.models import Q
 from intake.forms import check_phone
 from intake.models import Application, TeacherApplication
 from intake.workflow import create_account, new_username
-from publicsite.models import GalleryPhoto
+from publicsite.models import Article, GalleryPhoto
 from records.models import (Assignment, Classroom, Fee, Grade, Guardian, Payment, Result, Student, Teacher,
                             TeachingAssignment, Timetable)
 
@@ -234,6 +234,56 @@ class GalleryForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["image"].required = True
+
+
+class SlideForm(forms.ModelForm):
+    class Meta:
+        model = Article
+        fields = ["title", "text", "image", "image_description", "priority", "published"]
+        labels = {"title": "Headline", "text": "Supporting sentence", "priority": "Order"}
+        help_texts = {"image": "A wide photograph, at least 1600 pixels across. Keep the main subject to the right, because text sits on the left."}
+        widgets = {"text": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["image"].required = True
+        self.instance.page, self.instance.category = "home", "Banner"
+
+
+class PageEntryForm(forms.ModelForm):
+    """A website article whose page is already decided by the module."""
+    PAGE = ""
+
+    class Meta:
+        model = Article
+        fields = ["title", "category", "text", "date", "image", "image_description", "document", "priority", "published"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.page = self.PAGE
+
+
+class NewsForm(PageEntryForm):
+    PAGE = "news"
+
+
+class FacilityForm(PageEntryForm):
+    PAGE = "facilities"
+
+    class Meta(PageEntryForm.Meta):
+        fields = ["title", "category", "text", "image", "image_description", "priority", "published"]
+
+
+class ActivityForm(FacilityForm):
+    PAGE = "student-life"
+
+
+class FacultyForm(FacilityForm):
+    PAGE = "faculty"
+
+    class Meta(FacilityForm.Meta):
+        labels = {"title": "Name", "category": "Position", "text": "Short profile", "image": "Photograph", "image_description": "Photo description"}
+        help_texts = {"category": "For example, Mathematics teacher.", "text": "Publish only details the person has agreed to share."}
 
 
 class UserForm(forms.ModelForm):

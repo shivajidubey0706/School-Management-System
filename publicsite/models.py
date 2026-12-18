@@ -3,7 +3,7 @@ from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
-from config.storage import clean_image
+from config.storage import clean_image, clean_logo
 from .catalog import PAGE_CHOICES
 
 IMAGE_TYPES = FileExtensionValidator(["png", "jpg", "jpeg", "webp"])
@@ -18,6 +18,12 @@ def check_pdf(file):
     if file.read(5) != b'%PDF-':
         raise ValidationError('Choose a PDF document.')
     file.seek(0)
+
+
+def check_link(value):
+    """Allow this website's own paths and https addresses, never javascript: or similar."""
+    if not (value.startswith("https://") or (value.startswith("/") and not value.startswith("//"))):
+        raise ValidationError("Start with / for a page on this website, or with https:// for another website.")
 
 
 def compress(field):
@@ -55,6 +61,17 @@ class Article(models.Model):
             raise ValidationError({"image_description": "Describe this image for readers using assistive technology."})
         if not any((self.text.strip(), self.image, self.document, self.video_url)):
             raise ValidationError("Add body text, an image, a document or a video.")
+
+    # Words in a title that match a bundled photograph, checked in order.
+    STOCK = [("librar", "library"), ("read", "library"), ("computer", "computers"), ("lab", "lab"), ("scien", "lab"), ("play", "playground"),
+             ("sport", "playground"), ("game", "playground"), ("music", "music"), ("sing", "music"), ("stage", "stage"), ("drama", "stage"),
+             ("hall", "stage"), ("cultur", "stage"), ("art", "art"), ("paint", "art"), ("class", "classroom"), ("campus", "campus"), ("garden", "campus")]
+
+    @property
+    def stock_photo(self):
+        """Name of an illustrative photograph. Templates use it only while the sample notice is on."""
+        title = self.title.lower()
+        return next((photo for word, photo in self.STOCK if word in title), "")
 
     def __str__(self):
         return self.title
@@ -150,7 +167,10 @@ class ContactDetails(models.Model):
     whatsapp = models.CharField(max_length=20, blank=True, help_text="Number with country code, digits only.")
     office_hours = models.CharField(max_length=200, blank=True, help_text="For example, Monday to Saturday, 9:00 am to 2:00 pm.")
     map_url = models.URLField(blank=True, help_text="Verified Google Maps location.")
-    social_url = models.URLField(blank=True)
+    social_url = models.URLField("other social media page", blank=True)
+    facebook_url = models.URLField("Facebook page", blank=True)
+    instagram_url = models.URLField("Instagram page", blank=True)
+    youtube_url = models.URLField("YouTube channel", blank=True)
 
     class Meta:
         verbose_name = verbose_name_plural = "contact details"
@@ -164,7 +184,15 @@ class ContactDetails(models.Model):
 
 
 class SchoolProfile(models.Model):
-    """One editable record that supplies the wording on the main website pages."""
+    """One editable record that supplies the branding and wording on the main website pages."""
+    school_name = models.CharField(max_length=100, default="Spantanz Public School")
+    short_name = models.CharField(max_length=40, default="Spantanz", help_text="Shown large beside the logo. Usually the first word of the school name.")
+    town = models.CharField(max_length=60, default="Orai", help_text="Shown after the school name.")
+    logo = models.ImageField(upload_to="school/branding/", blank=True, validators=[limit_upload, IMAGE_TYPES],
+                             help_text="Square PNG with a transparent background works best. The built-in crest is used when empty.")
+    announcement = models.CharField(max_length=160, blank=True, help_text="One line for the bar at the top of the website. Leave empty to hide the bar.")
+    announcement_link = models.CharField(max_length=200, blank=True, validators=[check_link],
+                                         help_text="Optional page for the announcement, such as /admissions/ or a full https:// address.")
     tagline = models.CharField(max_length=160, default="Learning with purpose, growing with character.")
     introduction = models.TextField(max_length=400, default="A school community in Orai where curiosity is encouraged, effort is noticed and every child is known by name.")
     about = models.TextField(blank=True)
@@ -172,6 +200,7 @@ class SchoolProfile(models.Model):
     mission = models.TextField(blank=True)
     values = models.TextField(blank=True, help_text="One value per line, as Title: explanation.")
     strengths = models.TextField("why choose our school", blank=True, help_text="One point per line, as Title: explanation.")
+    achievements = models.TextField(blank=True, help_text="One achievement per line, as Title: explanation. List only results the school can prove.")
     principal_name = models.CharField(max_length=120, blank=True)
     principal_message = models.TextField(blank=True)
     principal_photo = models.ImageField(upload_to="school/principal/", blank=True, validators=[limit_upload, IMAGE_TYPES])
@@ -199,8 +228,21 @@ class SchoolProfile(models.Model):
                 rows.append({"title": title.strip(), "body": body.strip()})
         return rows
 
+    @property
+    def full_name(self):
+        return ", ".join(filter(None, [self.school_name, self.town]))
+
+    @property
+    def name_detail(self):
+        """The line under the short name, for example "Public School, Orai"."""
+        rest = self.school_name.removeprefix(self.short_name).strip() if self.school_name != self.short_name else ""
+        return ", ".join(filter(None, [rest, self.town]))
+
     def save(self, *args, **kwargs):
         compress(self.principal_photo)
+        if self.logo and not self.logo._committed:
+            compact = clean_logo(self.logo.file)
+            self.logo.save(compact.name, compact, save=False)
         super().save(*args, **kwargs)
 
     def __str__(self):

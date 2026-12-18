@@ -14,7 +14,7 @@ PAGES = {
     "gallery": ("Gallery", "Explore photographs and videos published by the school."),
     "news": ("News & announcements", "News, events and announcements from the school office."),
     "careers": ("Careers", "Teach with us. Apply online and follow your application."),
-    "contact": ("Contact us", "Send a question to Spantanz Public School, Orai."),
+    "contact": ("Contact us", "Visit, call or write to the school office."),
     "faq": ("Frequently asked questions", "Find help with online applications and school services."),
     "privacy": ("Privacy policy", "How this website and the school portal handle personal data."),
     "terms": ("Terms & conditions", "Terms for the school’s online services."),
@@ -24,14 +24,14 @@ PAGE_CHOICES = [(k, v[0]) for k, v in PAGES.items()] + [("home", "Home")]
 
 # Navigation shown in the header. Each group becomes a dropdown menu.
 NAVIGATION = [
-    ("About", ["about", "principal", "vision", "faculty", "facilities"]),
-    ("Academics", ["academics", "classes", "fees"]),
-    ("School life", ["student-life", "events", "gallery", "news"]),
+    ("About", ["about", "principal", "vision", "faculty", "facilities", "careers"], "campus"),
+    ("Academics", ["academics", "classes", "admissions", "fees"], "library"),
+    ("School life", ["student-life", "events", "gallery", "news"], "stage"),
 ]
 
 # Bundled photographs illustrate each section until the school publishes its own.
 PAGE_PHOTOS = {
-    "about": "corridor", "principal": "books", "vision": "pencils", "academics": "classroom", "classes": "pencils",
-    "faculty": "classroom", "facilities": "lab", "student-life": "playground", "events": "playground", "gallery": "art",
-    "news": "corridor", "careers": "classroom", "admissions": "pencils", "fees": "books", "contact": "corridor",
+    "about": "corridor", "principal": "library", "vision": "campus", "academics": "library", "classes": "pencils",
+    "faculty": "classroom", "facilities": "lab", "student-life": "stage", "events": "stage", "gallery": "art",
+    "news": "campus", "careers": "classroom", "admissions": "corridor", "fees": "books", "contact": "campus",
 }

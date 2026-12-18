@@ -5,7 +5,7 @@ from . import views
 app_name = 'records'
 urlpatterns = [
     path('', views.home, name='home'),
-    path('login/', auth.LoginView.as_view(template_name='records/login.html', next_page=reverse_lazy('records:home')), name='login'),
+    path('login/', views.SignIn.as_view(), name='login'),
     path('logout/', auth.LogoutView.as_view(next_page=reverse_lazy('records:login')), name='logout'),
     path('register/', views.register, name='register'),
     path('password/', auth.PasswordChangeView.as_view(template_name='records/password.html', success_url=reverse_lazy('records:password_done')), name='password'),

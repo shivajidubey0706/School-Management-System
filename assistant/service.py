@@ -20,7 +20,7 @@ from .models import Message
 log = logging.getLogger(__name__)
 API_URL = "https://api.anthropic.com/v1/messages"
 HISTORY = 10
-RULES = """You are the website assistant of Spantanz Public School in Orai, Uttar Pradesh, India. You help parents, students and job applicants who visit the public website.
+RULES = """You are the website assistant of the school described below, in India. You help parents, students and job applicants who visit the public website.
 
 Answer from the school information below. It is the only approved source about this school. If it does not contain the answer, say you do not have that information and suggest contacting the school office at /contact/. Never guess or estimate dates, fees, timings, seat availability, affiliation, staff names or policies, because families may act on what you say.
 
@@ -34,7 +34,7 @@ Some content may be marked as sample content. If you use it, say it is sample in
 def knowledge():
     """Collect published information in a fixed order, so the prompt can be cached."""
     school, contact = SchoolProfile.load(), ContactDetails.objects.first() or ContactDetails()
-    parts = ["## School", f"Name: Spantanz Public School\nLocation: Orai, Uttar Pradesh, India\nTagline: {school.tagline}\n{school.introduction}"]
+    parts = ["## School", f"Name: {school.school_name}\nTown: {school.town}\nTagline: {school.tagline}\n{school.introduction}"]
 
     def add(title, text):
         if str(text).strip():
@@ -45,6 +45,7 @@ def knowledge():
     add("Vision", school.vision)
     add("Mission", school.mission)
     add("Why choose the school", school.strengths)
+    add("Achievements", school.achievements)
     add("School timings", school.school_timings)
     add("Admissions status", ("Open. " if school.admissions_open else "Closed. ") + school.admissions_notice)
     add("Admission process", school.admission_process)

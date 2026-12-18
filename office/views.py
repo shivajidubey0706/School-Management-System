@@ -546,7 +546,8 @@ def dashboard(request):
     data = stats.dashboard(request.user)
     recent = AuditLog.objects.select_related("actor")[:12] if request.user.is_superuser else []
     return page(request, "office/dashboard.html", title="Overview", active="dashboard", recent=recent,
-                usage=stats.usage_tiles() if request.user.is_superuser else None, email_ready=email_configured(), **data)
+                usage=stats.usage_tiles() if request.user.is_superuser else None, email_ready=email_configured(), attention=stats.attention(request.user),
+                shortcuts=[s for s in stats.SHORTCUTS if BY_SLUG[s[1]].allows(request.user, "add")], **data)
 
 
 @office

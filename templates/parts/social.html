@@ -1,0 +1,6 @@
+{% load icons %}{% if office_contact.facebook_url or office_contact.instagram_url or office_contact.youtube_url or office_contact.social_url or office_contact.whatsapp %}<div class="social">
+{% if office_contact.whatsapp %}<a href="https://wa.me/{{ office_contact.whatsapp }}" rel="noopener" aria-label="WhatsApp">{% icon "chat" %}</a>{% endif %}
+{% if office_contact.facebook_url %}<a href="{{ office_contact.facebook_url }}" rel="noopener" aria-label="Facebook">{% icon "facebook" %}</a>{% endif %}
+{% if office_contact.instagram_url %}<a href="{{ office_contact.instagram_url }}" rel="noopener" aria-label="Instagram">{% icon "instagram" %}</a>{% endif %}
+{% if office_contact.youtube_url %}<a href="{{ office_contact.youtube_url }}" rel="noopener" aria-label="YouTube">{% icon "youtube" %}</a>{% endif %}
+{% if office_contact.social_url %}<a href="{{ office_contact.social_url }}" rel="noopener" aria-label="Social media">{% icon "globe" %}</a>{% endif %}</div>{% endif %}
